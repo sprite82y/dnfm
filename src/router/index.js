@@ -24,6 +24,12 @@ const routes = [
     component: () => import('../pages/DamageCalculator.vue')
   },
   {
+    path: '/stat-converter',
+    name: 'StatConverter',
+    meta: { title: '力智物魔攻换算器' },
+    component: () => import('../pages/StatConverter.vue')
+  },
+  {
     path: '/box-simulator',
     name: 'BoxSimulator',
     meta: { title: '超武盒子模拟器' },

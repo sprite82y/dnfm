@@ -22,6 +22,9 @@ import {
   failureRuleSummaries
 } from '../src/constants/amplifyData.js'
 import { synthesize, generateEntries } from '../src/utils/synthesis.js'
+import { PERCENT_QUICK_GROUPS, STAT_PANEL_DIVISOR } from '../src/constants/statData.js'
+import { calculateStatConversion } from '../src/utils/statCalculator.js'
+import { MAX_SAVED_STAT_RECORDS, addStatRecord, normalizeStatRecords } from '../src/utils/statRecords.js'
 
 // ---------- 源石 ----------
 
@@ -328,4 +331,154 @@ test('README 的跨品级数值与常量一致，且不把权重写成概率', (
     !readme.includes('不同品级合成概率'),
     'README 不得再把权重表述为「合成概率」'
   )
+})
+
+// ---------- 力智 / 物魔攻面板换算 ----------
+
+test('面板物魔攻公式除数为游戏内常数 250', () => {
+  assert.equal(STAT_PANEL_DIVISOR, 250)
+})
+
+test('百分比快速选择数据保持游戏内数值', () => {
+  const byKey = (type) => Object.fromEntries(PERCENT_QUICK_GROUPS[type].map(group => [group.key, group]))
+  const intGroups = byKey('int')
+  const atkGroups = byKey('atk')
+
+  assert.deepEqual(intGroups.top.options.map(option => option.value), [52, 56, 60, 64])
+  assert.equal(intGroups.film.value, 8)
+  assert.equal(intGroups.film.default, true)
+  assert.deepEqual(intGroups.accessory.options.map(option => option.value), [20, 30, 40, 50, 60])
+  assert.equal(intGroups.setPotential.shared, true)
+  assert.deepEqual(intGroups.setPotential.grades, ['稀有', '神器', '史诗', '传世', '超凡'])
+  assert.deepEqual(intGroups.setPotential.levels, ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ'])
+
+  const intSet = intGroups.setPotential.options
+  assert.equal(intSet.length, 21)
+  assert.deepEqual(intSet.slice(0, 5).map(option => option.value), [60, 61, 62, 63, 64])
+  assert.deepEqual([0, 5, 10, 15, 20].map(index => intSet[index].value), [60, 67, 74, 81, 88])
+  assert.equal(intSet[0].label, '稀有Ⅰ')
+  assert.equal(intSet[20].label, '超凡')
+
+  assert.deepEqual(atkGroups.weapon.options.map(option => option.value), [80, 160, 180])
+  assert.equal(atkGroups.weapon.default, 80)
+  assert.equal(atkGroups.weaponCostume.value, 10)
+  assert.equal(atkGroups.weaponCostume.default, true)
+  assert.deepEqual(atkGroups.pants.options.map(option => option.value), [50, 56, 62, 68])
+  assert.equal(atkGroups.film.value, 8)
+  assert.equal(atkGroups.film.default, true)
+  assert.deepEqual(atkGroups.earring.options.map(option => option.value), [20, 35, 50, 65, 80])
+  assert.equal(atkGroups.halo.value, 3)
+  assert.equal(atkGroups.halo.default, true)
+  assert.equal(atkGroups.setPotential.shared, true)
+
+  const atkSet = atkGroups.setPotential.options
+  assert.equal(atkSet.length, 21)
+  assert.deepEqual(atkSet.slice(0, 5).map(option => option.value), [90, 91, 92, 93, 94])
+  assert.deepEqual([0, 5, 10, 15, 20].map(index => atkSet[index].value), [90, 97, 104, 111, 118])
+  assert.deepEqual(atkSet.map(option => option.key), intSet.map(option => option.key), '套装潜能档位 key 需跨类型一致以共享选择')
+})
+
+test('由站街面板倒推基础力智与基础物魔攻', () => {
+  const result = calculateStatConversion({
+    panelInt: 5000,
+    panelAtk: 3000,
+    intPercent: 30,
+    atkPercent: 20
+  })
+
+  assert.ok(Math.abs(result.baseInt - 5000 / 1.3) < 1e-9)
+  assert.ok(Math.abs(result.baseAtk - 125) < 1e-9)
+
+  // 用倒推出的基础值还原面板，必须回到输入值
+  assert.ok(Math.abs(result.baseInt * result.intRate - 5000) < 1e-9)
+  assert.ok(
+    Math.abs((5000 / STAT_PANEL_DIVISOR) * result.baseAtk * result.atkRate - 3000) < 1e-9
+  )
+})
+
+test('1 点基础物魔攻的等效力智与面板提升量一致', () => {
+  const result = calculateStatConversion({
+    panelInt: 5000,
+    panelAtk: 3000,
+    intPercent: 30,
+    atkPercent: 20
+  })
+
+  assert.ok(Math.abs(result.panelAtkPerBaseAtk - 24) < 1e-9)
+  assert.ok(Math.abs(result.panelAtkPerBaseInt - 0.78) < 1e-9)
+  assert.ok(Math.abs(result.equivalentBaseInt - 30.76923076923077) < 1e-9)
+  assert.ok(Math.abs(result.equivalentPanelInt - 40) < 1e-9)
+
+  // 把等量的基础力智加回去，面板物魔攻增量应与 1 点基础物魔攻相同
+  const increasedPanelInt = (result.baseInt + result.equivalentBaseInt) * result.intRate
+  const increasedPanelAtk = (increasedPanelInt / STAT_PANEL_DIVISOR) * result.baseAtk * result.atkRate
+  assert.ok(Math.abs(increasedPanelAtk - 3000 - result.panelAtkPerBaseAtk) < 1e-9)
+})
+
+test('百分比为 0 时换算退化为直观比例', () => {
+  const result = calculateStatConversion({
+    panelInt: 2500,
+    panelAtk: 1000,
+    intPercent: 0,
+    atkPercent: 0
+  })
+
+  assert.equal(result.baseInt, 2500)
+  assert.equal(result.baseAtk, 100)
+  assert.equal(result.panelAtkPerBaseAtk, 10)
+  assert.equal(result.panelAtkPerBaseInt, 0.4)
+  assert.equal(result.equivalentBaseInt, 25)
+  assert.equal(result.equivalentPanelInt, 25)
+})
+
+// ---------- 力智 / 物魔攻输入记录 ----------
+
+const makeStatRecord = (index) => ({
+  id: `record-${index}`,
+  savedAt: 1000 + index,
+  panelInt: 5000 + index,
+  panelAtk: 3000 + index,
+  intPercent: 30,
+  atkPercent: 20
+})
+
+test('输入记录上限为 20 条，超出后删除最早保存的记录', () => {
+  assert.equal(MAX_SAVED_STAT_RECORDS, 20)
+
+  // 数组约定：第 0 条最新，最后一条最早
+  const records = Array.from({ length: MAX_SAVED_STAT_RECORDS }, (_, i) => makeStatRecord(i))
+  const next = addStatRecord(records, makeStatRecord(20))
+
+  assert.equal(next.length, MAX_SAVED_STAT_RECORDS)
+  assert.equal(next[0].id, 'record-20')
+  assert.ok(!next.some(record => record.id === `record-${MAX_SAVED_STAT_RECORDS - 1}`), '最早记录应被删除')
+  assert.equal(next[next.length - 1].id, 'record-18')
+})
+
+test('异常保存记录会被过滤并限制最多 20 条', () => {
+  const valid = makeStatRecord(0)
+  const records = [
+    valid,
+    null,
+    { ...makeStatRecord(1), panelInt: '5000' },
+    ...Array.from({ length: 25 }, (_, i) => makeStatRecord(i + 2))
+  ]
+
+  const normalized = normalizeStatRecords(records)
+  assert.equal(normalized.length, MAX_SAVED_STAT_RECORDS)
+  assert.ok(normalized.every(record => typeof record.panelInt === 'number'))
+  assert.equal(normalizeStatRecords('not-an-array').length, 0)
+})
+
+test('保存记录保留快速选择快照字段', () => {
+  const quickSelections = {
+    int: { top: 52, film: true, accessory: 20 },
+    atk: { weapon: 80, weaponCostume: true, pants: 50, film: true, earring: 20, halo: true },
+    setPotentialGrade: '超凡',
+    setPotentialLevel: null
+  }
+  const record = { ...makeStatRecord(0), quickSelections }
+  const next = addStatRecord([], record)
+
+  assert.deepEqual(next[0].quickSelections, quickSelections)
 })
