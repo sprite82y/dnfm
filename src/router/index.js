@@ -26,7 +26,7 @@ const routes = [
   {
     path: '/stat-converter',
     name: 'StatConverter',
-    meta: { title: '力智物魔攻换算器' },
+    meta: { title: '面板与技攻计算器' },
     component: () => import('../pages/StatConverter.vue')
   },
   {

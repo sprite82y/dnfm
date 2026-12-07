@@ -40,12 +40,12 @@
             <div class="card glass-card border border-secondary-subtle shadow-sm hover-shadow-lg transition-all cursor-pointer">
               <div class="card-body text-center py-5">
                 <div class="fs-1 mb-4">🧮</div>
-                <h3 class="fs-4 fw-bold text-dark">力智物魔攻换算器</h3>
-                <p class="text-muted mt-2">倒推基础力智与物魔攻，支持百分比快速选择与保存 20 条输入记录</p>
+                <h3 class="fs-4 fw-bold text-dark">面板与技攻计算器</h3>
+                <p class="text-muted mt-2">倒推基础面板、模拟属性变化，计算魔法封印与龙鳞套技攻</p>
                 <div class="mt-4">
-                  <span class="badge bg-danger text-white">力智</span>
-                  <span class="badge bg-primary text-white">物魔攻</span>
-                  <span class="badge bg-success text-white">换算</span>
+                  <span class="badge bg-danger text-white">面板</span>
+                  <span class="badge bg-primary text-white">技攻</span>
+                  <span class="badge bg-success text-white">模拟</span>
                 </div>
               </div>
             </div>
@@ -134,12 +134,12 @@
                   </ul>
                 </div>
                 <div class="col-md-6">
-                  <h5 class="text-primary mb-2">力智物魔攻换算器</h5>
+                  <h5 class="text-primary mb-2">面板与技攻计算器</h5>
                   <ul class="list-unstyled small text-muted d-flex flex-column gap-1">
-                    <li>• 输入站街力智、站街物魔攻与两项百分比加成</li>
-                    <li>• 自动倒推基础力智和基础物魔攻</li>
-                    <li>• 计算 1 点基础物魔攻提升的面板数值</li>
-                    <li>• 换算等价的力智点数</li>
+                    <li>• 倒推基础力智、基础物魔攻与等效力智</li>
+                    <li>• 支持魔法封印与龙鳞套装技攻计算</li>
+                    <li>• 支持属性变化模拟与一键转换站街数据</li>
+                    <li>• 支持百分比快速选择及保存 20 条记录</li>
                   </ul>
                 </div>
               </div>

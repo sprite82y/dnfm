@@ -1,5 +1,5 @@
 <template>
-  <PageLayout title="力智物魔攻换算器" icon="🧮" subtitle="由站街面板倒推基础力智与基础物魔攻，换算每点物魔攻的等效力智">
+  <PageLayout title="面板与技攻计算器" icon="🧮" subtitle="力智物魔攻换算、属性变化模拟、魔法封印与龙鳞套技攻计算">
       <div class="row g-4">
         <div class="col-lg-4">
           <div class="card glass-card border border-secondary-subtle shadow-sm">
@@ -31,7 +31,7 @@
                   v-model.number="input.panelInt"
                   type="number"
                   min="1"
-                  step="1"
+                  step="0.01"
                   class="form-control"
                   placeholder="例如 5000"
                 />
@@ -43,7 +43,7 @@
                   v-model.number="input.panelAtk"
                   type="number"
                   min="1"
-                  step="1"
+                  step="0.01"
                   class="form-control"
                   placeholder="例如 3000"
                 />
@@ -155,6 +155,29 @@
                   </p>
                 </div>
 
+                <div
+                  v-if="magicSealRecommendation"
+                  class="alert mb-4"
+                  :class="magicSealRecommendation.recommended === 'atk' ? 'alert-success' : 'alert-primary'"
+                >
+                  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div class="fw-bold">
+                      🔮 魔法封印推荐：<span class="ms-1">{{ magicSealRecommendation.recommended === 'atk' ? '物魔攻' : '力智' }} +{{ magicSealRecommendation.recommended === 'atk' ? MAGIC_SEAL_STATS.atk : MAGIC_SEAL_STATS.int }}</span>
+                    </div>
+                    <span
+                      class="badge"
+                      :class="magicSealRecommendation.recommended === 'atk' ? 'bg-success' : 'bg-primary'"
+                    >
+                      等效力智 {{ formatNumber(result.equivalentBaseInt) }} 点
+                    </span>
+                  </div>
+                  <div class="small mt-2">
+                    当前 1 点基础物魔攻 ≈ {{ formatNumber(result.equivalentBaseInt) }} 点基础力智（判定线 {{ MAGIC_SEAL_STATS.int }} ÷ {{ MAGIC_SEAL_STATS.atk }}），物魔攻
+                    +{{ MAGIC_SEAL_STATS.atk }} 约等于 {{ formatNumber(magicSealRecommendation.attackEquivalentInt) }} 点力智，对比力智
+                    +{{ MAGIC_SEAL_STATS.int }}；{{ magicSealRecommendation.recommended === 'atk' ? '物魔攻收益更高，推荐选择物魔攻。' : '力智收益更高，推荐选择力智。' }}
+                  </div>
+                </div>
+
                 <div class="table-responsive">
                   <table class="table table-sm align-middle mb-0">
                     <thead class="table-light">
@@ -183,12 +206,293 @@
                       <span class="text-dark fw-semibold">{{ formatNumber(result.baseInt * result.intRate) }}</span>
                     </span>
                     <span>
-                      站街物魔攻校验：{{ formatNumber(input.panelInt) }} ÷ 250 × {{ formatNumber(result.baseAtk) }} × (1 + {{ formatPercent(input.atkPercent) }}) =
-                      <span class="text-dark fw-semibold">{{ formatNumber((input.panelInt / 250) * result.baseAtk * result.atkRate) }}</span>
+                      站街物魔攻校验：{{ formatNumber(input.panelInt) }} ÷ {{ STAT_PANEL_DIVISOR }} × {{ formatNumber(result.baseAtk) }} × (1 + {{ formatPercent(input.atkPercent) }}) =
+                      <span class="text-dark fw-semibold">{{ formatNumber((input.panelInt / STAT_PANEL_DIVISOR) * result.baseAtk * result.atkRate) }}</span>
                     </span>
                   </div>
                 </div>
               </template>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row mt-4">
+        <div class="col-12">
+          <div class="card glass-card border border-secondary-subtle shadow-sm">
+            <div class="card-header bg-light text-dark d-flex flex-wrap align-items-center justify-content-between gap-2">
+              <h4 class="card-title mb-0">📈 数据变化模拟</h4>
+              <span class="small text-muted">辅助加成、战斗 Buff、装备更换等变化前后对比</span>
+            </div>
+            <div class="card-body">
+              <div v-if="!result" class="text-center py-4">
+                <div class="fs-4 mb-2">📈</div>
+                <p class="text-muted mb-0">请先填写上方站街力智与站街物魔攻并完成计算</p>
+              </div>
+              <div v-else class="row g-4">
+                <div class="col-lg-5">
+                  <div class="row g-3">
+                    <div class="col-sm-6">
+                      <label class="form-label" for="deltaBaseInt">基础力智变化</label>
+                      <input
+                        id="deltaBaseInt"
+                        v-model.number="changeInput.deltaBaseInt"
+                        type="number"
+                        step="1"
+                        class="form-control"
+                        placeholder="+100 / -50"
+                      />
+                    </div>
+                    <div class="col-sm-6">
+                      <label class="form-label" for="deltaBaseAtk">基础物魔攻变化</label>
+                      <input
+                        id="deltaBaseAtk"
+                        v-model.number="changeInput.deltaBaseAtk"
+                        type="number"
+                        step="1"
+                        class="form-control"
+                        placeholder="+10 / -5"
+                      />
+                    </div>
+                    <div class="col-sm-6">
+                      <label class="form-label" for="deltaIntPercent">力智百分比变化</label>
+                      <div class="input-group">
+                        <input
+                          id="deltaIntPercent"
+                          v-model.number="changeInput.deltaIntPercent"
+                          type="number"
+                          step="0.1"
+                          class="form-control"
+                          placeholder="+5 / -5"
+                        />
+                        <span class="input-group-text">%</span>
+                      </div>
+                    </div>
+                    <div class="col-sm-6">
+                      <label class="form-label" for="deltaAtkPercent">物魔攻百分比变化</label>
+                      <div class="input-group">
+                        <input
+                          id="deltaAtkPercent"
+                          v-model.number="changeInput.deltaAtkPercent"
+                          type="number"
+                          step="0.1"
+                          class="form-control"
+                          placeholder="+5 / -5"
+                        />
+                        <span class="input-group-text">%</span>
+                      </div>
+                    </div>
+                  </div>
+                  <p v-if="changeValidationMessage" class="text-danger small mt-3 mb-0">
+                    {{ changeValidationMessage }}
+                  </p>
+                  <p v-else class="text-muted small mt-3 mb-0">
+                    支持负数；百分比按百分点计算（填 5 表示 +5%），留空按 0 处理。
+                  </p>
+                </div>
+                <div class="col-lg-7">
+                  <div v-if="!statChange" class="text-center py-4 text-muted">
+                    变更参数无效，请检查左侧输入
+                  </div>
+                  <template v-else>
+                    <div class="row g-3 mb-3">
+                      <div class="col-sm-6">
+                        <div class="h-100 rounded-3 border border-secondary-subtle bg-light p-3">
+                          <div class="small text-muted">变更前站街物魔攻</div>
+                          <div class="fs-4 fw-bold text-dark">{{ formatNumber(input.panelAtk) }}</div>
+                        </div>
+                      </div>
+                      <div class="col-sm-6">
+                        <div
+                          class="h-100 rounded-3 border p-3"
+                          :class="'border-' + changeTone + '-subtle bg-' + changeTone + '-subtle'"
+                        >
+                          <div class="small" :class="'text-' + changeTone + '-emphasis'">变更后站街物魔攻</div>
+                          <div class="fs-4 fw-bold" :class="'text-' + changeTone + '-emphasis'">{{ formatNumber(statChange.newPanelAtk) }}</div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="alert mb-3" :class="'alert-' + changeTone">
+                      <div class="fw-bold">
+                        {{ statChange.panelAtkDelta > 0 ? '提升' : statChange.panelAtkDelta < 0 ? '负提升' : '无变化' }}
+                        <span v-if="statChange.panelAtkDelta !== 0" class="ms-1">{{ formatSignedNumber(statChange.panelAtkDelta) }}（{{ formatSignedPercent(statChange.panelAtkChangeRate) }}）</span>
+                      </div>
+                      <div class="small mt-1">
+                        变更后站街力智 {{ formatNumber(statChange.newPanelInt) }}；基础力智 {{ formatNumber(statChange.newBaseInt) }}，基础物魔攻 {{ formatNumber(statChange.newBaseAtk) }}，力智百分比 {{ formatPercent(statChange.newIntPercent) }}，物魔攻百分比 {{ formatPercent(statChange.newAtkPercent) }}。
+                      </div>
+                    </div>
+                    <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 mt-3">
+                      <span v-if="changeSaveFeedback" class="small text-success">{{ changeSaveFeedback }}</span>
+                      <button
+                        type="button"
+                        class="btn btn-primary fw-bold"
+                        :disabled="!statChange"
+                        @click="convertChangeToStandingAndSave"
+                      >
+                        📌 转换为站街数据并保存
+                      </button>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row mt-4">
+        <div class="col-12">
+          <div class="card glass-card border border-secondary-subtle shadow-sm">
+            <div class="card-header bg-light text-dark d-flex flex-wrap align-items-center justify-content-between gap-2">
+              <h4 class="card-title mb-0">🐉 龙鳞套装技攻计算</h4>
+              <span v-if="hasValidPanelInt" class="small text-muted">当前站街力智：{{ formatNumber(input.panelInt) }}</span>
+            </div>
+            <div class="card-body">
+              <div v-if="!hasValidPanelInt" class="text-center py-4">
+                <div class="fs-4 mb-2">🐉</div>
+                <p class="text-muted mb-0">请先填写上方站街力智</p>
+              </div>
+              <div v-else class="row g-4">
+                <div class="col-lg-4">
+                  <div class="mb-3">
+                    <label class="form-label" for="dragonLayers">套装等级 / 层数</label>
+                    <select id="dragonLayers" v-model.number="dragonInput.layers" class="form-select">
+                      <option v-for="tier in DRAGON_SCALE.tiers" :key="tier.grade" :value="tier.layers">
+                        {{ tier.grade }}（{{ tier.layers }} 层）
+                      </option>
+                    </select>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label" for="dragonStandingSkill">角色站街技攻</label>
+                    <div class="input-group">
+                      <input
+                        id="dragonStandingSkill"
+                        v-model.number="dragonInput.standingSkillAttack"
+                        type="number"
+                        min="0"
+                        step="0.1"
+                        class="form-control"
+                        placeholder="例如 8000"
+                      />
+                      <span class="input-group-text">%</span>
+                    </div>
+                    <div class="form-text">当前{{ dragonTier ? dragonTier.grade : '' }}龙鳞套 buff 上限：{{ formatIntegerPercent(dragonCap) }}</div>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label" for="dragonPassiveSkill">技能被动技攻</label>
+                    <div class="input-group">
+                      <input
+                        id="dragonPassiveSkill"
+                        v-model.number="dragonInput.passiveSkillAttack"
+                        type="number"
+                        min="0"
+                        step="0.1"
+                        class="form-control"
+                        placeholder="例如 30"
+                      />
+                      <span class="input-group-text">%</span>
+                    </div>
+                    <div class="form-text">角色站街技攻必须大于技能被动技攻</div>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label" for="dragonActiveSkill">进图生效技攻加成</label>
+                    <div class="input-group">
+                      <input
+                        id="dragonActiveSkill"
+                        v-model.number="dragonInput.activeSkillAttack"
+                        type="number"
+                        min="0"
+                        step="0.1"
+                        class="form-control"
+                        placeholder="例如 2.5"
+                      />
+                      <span class="input-group-text">%</span>
+                    </div>
+                    <div class="form-text">没有进图生效技攻填 0</div>
+                  </div>
+                  <p v-if="dragonValidationMessage" class="text-danger small mb-0">
+                    {{ dragonValidationMessage }}
+                  </p>
+                  <p v-else class="text-muted small mb-0">
+                    每 {{ DRAGON_SCALE.strengthStep }} 点站街力智计一档，零头不计；套装技攻向下取整后再参与乘算。
+                  </p>
+                  <p v-if="dragonCapExceeded" class="text-danger small fw-semibold mt-2 mb-0">
+                    ⚠️ 装备总技攻加成 {{ formatPercent(dragonTotals.equipmentSkillAttack) }} 已超过{{ dragonTier.grade }}龙鳞套 buff 上限 {{ formatIntegerPercent(dragonCap) }}。
+                  </p>
+                </div>
+                <div class="col-lg-8">
+                  <div v-if="!dragonTotals" class="text-center py-4 text-muted">
+                    层数或技攻参数无效
+                  </div>
+                  <template v-else>
+                    <div class="row g-3 mb-3">
+                      <div class="col-sm-4">
+                        <div class="h-100 rounded-3 border border-secondary-subtle bg-light p-3">
+                          <div class="small text-muted">千点力智档位</div>
+                          <div class="fs-4 fw-bold text-dark">{{ dragonResult.strengthTier }} 档</div>
+                        </div>
+                      </div>
+                      <div class="col-sm-4">
+                        <div class="h-100 rounded-3 border border-primary-subtle bg-primary-subtle p-3">
+                          <div class="small text-primary-emphasis">每层技攻</div>
+                          <div class="fs-4 fw-bold text-primary">{{ formatPercent(dragonResult.perLayer) }}</div>
+                        </div>
+                      </div>
+                      <div class="col-sm-4">
+                        <div class="h-100 rounded-3 border border-success-subtle bg-success-subtle p-3">
+                          <div class="small text-success-emphasis">龙鳞套技攻加成</div>
+                          <div class="fs-4 fw-bold text-success">{{ formatIntegerPercent(dragonResult.setSkillAttack) }}</div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                      <div class="col-sm-6">
+                        <div class="h-100 rounded-3 border border-primary-subtle bg-primary-subtle p-3">
+                          <div class="small text-primary-emphasis">基础装备技攻加成</div>
+                          <div class="fs-4 fw-bold text-primary">{{ formatPercent(dragonTotals.baseEquipmentSkillAttack) }}</div>
+                          <div class="small text-primary-emphasis mt-1">
+                            （1 + {{ formatPercent(getDragonSkillValue('standingSkillAttack')) }}）÷（1 + {{ formatPercent(getDragonSkillValue('passiveSkillAttack')) }}） - 1
+                          </div>
+                        </div>
+                      </div>
+                      <div class="col-sm-6">
+                        <div
+                          class="h-100 rounded-3 border p-3"
+                          :class="dragonCapExceeded ? 'border-danger-subtle bg-danger-subtle' : 'border-secondary-subtle bg-light'"
+                        >
+                          <div class="small" :class="dragonCapExceeded ? 'text-danger-emphasis' : 'text-muted'">龙鳞套 buff 上限</div>
+                          <div class="fs-4 fw-bold" :class="dragonCapExceeded ? 'text-danger-emphasis' : 'text-dark'">{{ formatIntegerPercent(dragonCap) }}</div>
+                          <div class="small text-muted">{{ dragonTier.grade }}</div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="row g-3">
+                      <div class="col-md-6">
+                        <div class="h-100 rounded-3 border border-primary-subtle bg-primary-subtle p-3">
+                          <div class="small text-primary-emphasis">装备总技攻加成</div>
+                          <div class="fs-3 fw-bold text-primary">{{ formatPercentOne(dragonTotals.equipmentSkillAttack) }}</div>
+                          <div class="small text-primary-emphasis mt-1">
+                            （1 + {{ formatPercent(dragonTotals.baseEquipmentSkillAttack) }}）×（1 + {{ formatIntegerPercent(dragonResult.setSkillAttack) }}）×（1 + {{ formatPercent(getDragonSkillValue('activeSkillAttack')) }}） - 1
+                          </div>
+                        </div>
+                      </div>
+                      <div class="col-md-6">
+                        <div class="h-100 rounded-3 border border-success-subtle bg-success-subtle p-3">
+                          <div class="small text-success-emphasis">最终技攻</div>
+                          <div class="fs-3 fw-bold text-success">{{ formatPercentOne(dragonTotals.finalSkillAttack) }}</div>
+                          <div class="small text-success-emphasis mt-1">
+                            （1 + 装备总技攻加成）×（1 + 技能被动技攻） - 1
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="small text-muted mt-3">
+                      每层 = {{ DRAGON_SCALE.basePerLayer }}% + floor({{ formatNumber(input.panelInt) }} / {{ DRAGON_SCALE.strengthStep }}) × {{ DRAGON_SCALE.perThousand }}% = {{ formatPercent(dragonResult.perLayer) }}；
+                      套装 = floor({{ dragonInput.layers }} × {{ formatPercent(dragonResult.perLayer) }}) = floor({{ formatPercent(dragonResult.rawSetSkillAttack) }}) = {{ formatIntegerPercent(dragonResult.setSkillAttack) }}。
+                    </div>
+                  </template>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -271,22 +575,22 @@
                 <div class="col-md-6">
                   <ul class="list-unstyled small d-flex flex-column gap-2">
                     <li><strong>站街力智</strong> = 基础力智 × (1 + 力智总百分比加成)</li>
-                    <li><strong>站街物魔攻</strong> = 站街力智 ÷ 250 × 基础物魔攻 × (1 + 物魔攻总百分比加成)</li>
+                    <li><strong>站街物魔攻</strong> = 站街力智 ÷ {{ STAT_PANEL_DIVISOR }} × 基础物魔攻 × (1 + 物魔攻总百分比加成)</li>
                     <li><strong>基础力智</strong> = 站街力智 ÷ (1 + 力智总百分比加成)</li>
-                    <li><strong>1 点基础物魔攻提升</strong> = 站街力智 ÷ 250 × (1 + 物魔攻总百分比加成)</li>
+                    <li><strong>1 点基础物魔攻提升</strong> = 站街力智 ÷ {{ STAT_PANEL_DIVISOR }} × (1 + 物魔攻总百分比加成)</li>
                   </ul>
                 </div>
                 <div class="col-md-6">
                   <ul class="list-unstyled small d-flex flex-column gap-2">
-                    <li><strong>基础物魔攻</strong> = 站街物魔攻 × 250 ÷ [站街力智 × (1 + 物魔攻总百分比加成)]</li>
-                    <li><strong>1 点基础力智提升</strong> = 基础物魔攻 ÷ 250 × (1 + 物魔攻%) × (1 + 力智%)</li>
+                    <li><strong>基础物魔攻</strong> = 站街物魔攻 × {{ STAT_PANEL_DIVISOR }} ÷ [站街力智 × (1 + 物魔攻总百分比加成)]</li>
+                    <li><strong>1 点基础力智提升</strong> = 基础物魔攻 ÷ {{ STAT_PANEL_DIVISOR }} × (1 + 物魔攻%) × (1 + 力智%)</li>
                     <li><strong>等效力智</strong> = 1 点基础物魔攻提升 ÷ 1 点基础力智提升 = 基础力智 ÷ 基础物魔攻</li>
                     <li><strong>折合站街力智</strong> = 等效力智 × (1 + 力智总百分比加成)</li>
                   </ul>
                 </div>
               </div>
               <p class="small text-muted mb-0 mt-3">
-                百分比按「%」填写，例如 30 表示 30%；公式中的 250 为面板换算固定除数。
+                百分比按「%」填写，例如 30 表示 30%；公式中的 {{ STAT_PANEL_DIVISOR }} 为面板换算固定除数。
               </p>
             </div>
           </div>
@@ -323,7 +627,7 @@
                         <div v-if="group.type === 'toggle'" class="form-check form-switch mb-0">
                           <input
                             :id="`quick-${quickSelectType}-${group.key}`"
-                            v-model="quickSelections[quickSelectType][group.key]"
+                            v-model="quickDraftSelections[group.key]"
                             class="form-check-input"
                             type="checkbox"
                           />
@@ -334,9 +638,9 @@
                         <div v-else-if="group.type === 'setPotential'" class="row g-2">
                           <div class="col-6">
                             <select
-                              v-model="quickSetPotentialGrade"
+                              v-model="quickDraftSetPotentialGrade"
                               class="form-select"
-                              :class="quickSetPotentialGrade ? '' : 'text-muted'"
+                              :class="quickDraftSetPotentialGrade ? '' : 'text-muted'"
                               aria-label="套装潜能大等级"
                               @change="handleSetPotentialGradeChange"
                             >
@@ -346,17 +650,18 @@
                           </div>
                           <div class="col-6">
                             <select
-                              v-model="quickSetPotentialLevel"
+                              v-model="quickDraftSetPotentialLevel"
                               class="form-select"
-                              :class="quickSetPotentialLevel ? '' : 'text-muted'"
+                              :class="quickDraftSetPotentialLevel ? '' : 'text-muted'"
                               aria-label="套装潜能小等级"
-                              :disabled="!quickSetPotentialGrade || quickSetPotentialGrade === '超凡'"
+                              :disabled="!quickDraftSetPotentialGrade || quickDraftSetPotentialGrade === '超凡'"
                             >
                               <option :value="null" disabled hidden>Ⅰ、Ⅱ...</option>
                               <option v-for="level in group.levels" :key="level" :value="level">{{ level }}</option>
                             </select>
                           </div>
                           <div class="form-text">力智与物魔攻共享此套装潜能选择</div>
+                          <div v-if="quickSetPotentialIncomplete" class="form-text text-danger">请选择套装潜能小等级</div>
                         </div>
                         <div v-else class="d-flex flex-wrap gap-2">
                           <button
@@ -382,7 +687,7 @@
                     <div class="fw-bold">合计：<span class="text-primary fs-5">{{ formatPercent(quickTotal) }}</span></div>
                     <button type="button" class="btn btn-outline-secondary" @click="resetQuickSelections">清空</button>
                     <button type="button" class="btn btn-secondary" @click="closeQuickSelect">取消</button>
-                    <button type="button" class="btn btn-primary" :disabled="!hasQuickSelection" @click="applyQuickSelect">应用</button>
+                    <button type="button" class="btn btn-primary" :disabled="quickSetPotentialIncomplete" @click="applyQuickSelect">应用</button>
                   </div>
                 </div>
               </div>
@@ -433,8 +738,14 @@
 <script setup>
 import { ref, computed, nextTick } from 'vue'
 import PageLayout from '../components/PageLayout.vue'
-import { PERCENT_QUICK_GROUPS } from '../constants/statData'
-import { calculateStatConversion } from '../utils/statCalculator'
+import { DRAGON_SCALE, MAGIC_SEAL_STATS, PERCENT_QUICK_GROUPS, STAT_PANEL_DIVISOR } from '../constants/statData'
+import {
+  calculateDragonScaleSkillAttack,
+  calculateSkillAttackTotals,
+  calculateStatChange,
+  calculateStatConversion,
+  evaluateMagicSealChoice
+} from '../utils/statCalculator'
 import {
   MAX_SAVED_STAT_RECORDS,
   addStatRecord,
@@ -449,6 +760,24 @@ const input = ref({
   atkPercent: 0
 })
 
+const createDragonInput = () => ({
+  layers: DRAGON_SCALE.tiers[0].layers,
+  standingSkillAttack: 0,
+  passiveSkillAttack: 0,
+  activeSkillAttack: 0
+})
+
+// 数据变化模拟中的增量，允许负数
+const changeInput = ref({
+  deltaBaseInt: 0,
+  deltaBaseAtk: 0,
+  deltaIntPercent: 0,
+  deltaAtkPercent: 0
+})
+const changeSaveFeedback = ref('')
+
+const dragonInput = ref(createDragonInput())
+
 // 保存记录按最新在前排列；刷新页面后仍从 localStorage 恢复
 const savedRecords = ref(loadStatRecords())
 // 默认折叠，避免 20 条记录把页面撑长
@@ -456,6 +785,7 @@ const savedRecordsExpanded = ref(false)
 const savedRecordsSection = ref(null)
 const showOverwriteConfirm = ref(false)
 const pendingRecord = ref(null)
+const pendingConversionValues = ref(null)
 const saveFeedback = ref('')
 
 // 百分比快速选择：力智/物魔攻的选择互不影响；套装潜能选择共享
@@ -476,9 +806,13 @@ const quickSelections = ref({
   int: createQuickSelections('int'),
   atk: createQuickSelections('atk')
 })
+// 弹窗里的选择先写入 draft，点「应用」才提交；取消/关闭时丢弃，避免未应用的选择污染已保存快照
+const quickDraftSelections = ref({})
 // 套装潜能用「大等级 + 小等级」共享（同一档位在力智/物魔攻下数值不同，不能直接共享百分比）
 const quickSetPotentialGrade = ref(null)
 const quickSetPotentialLevel = ref(null)
+const quickDraftSetPotentialGrade = ref(null)
+const quickDraftSetPotentialLevel = ref(null)
 
 // v-model.number 在输入框清空时返回空字符串、输入非法内容时返回原字符串，
 // 因此不能用 !== null 判断，必须显式校验是一个有限数字。
@@ -531,27 +865,161 @@ const result = computed(() => {
   })
 })
 
-const quickGroups = computed(() => PERCENT_QUICK_GROUPS[quickSelectType.value])
-const activeQuickSelections = computed(() => quickSelections.value[quickSelectType.value])
+// 龙鳞套只需要站街力智，不应被站街物魔攻的填写状态连带阻塞
+const hasValidPanelInt = computed(() => isValidNumber(input.value.panelInt) && input.value.panelInt > 0)
 
-const quickTotal = computed(() => {
-  return quickGroups.value.reduce((total, group) => {
+const magicSealRecommendation = computed(() => {
+  if (!result.value) return null
+  return evaluateMagicSealChoice(result.value.equivalentBaseInt)
+})
+
+const changeFields = [
+  { key: 'deltaBaseInt', label: '基础力智变化' },
+  { key: 'deltaBaseAtk', label: '基础物魔攻变化' },
+  { key: 'deltaIntPercent', label: '力智百分比变化' },
+  { key: 'deltaAtkPercent', label: '物魔攻百分比变化' }
+]
+
+const getChangeValue = (key) => (isBlank(changeInput.value[key]) ? 0 : changeInput.value[key])
+
+const changeValidationMessage = computed(() => {
+  if (!result.value) return ''
+  for (const { key, label } of changeFields) {
+    const value = changeInput.value[key]
+    if (!isBlank(value) && !isValidNumber(value)) {
+      return `${label}需为数字`
+    }
+  }
+
+  const newBaseInt = result.value.baseInt + getChangeValue('deltaBaseInt')
+  const newBaseAtk = result.value.baseAtk + getChangeValue('deltaBaseAtk')
+  const newIntPercent = input.value.intPercent + getChangeValue('deltaIntPercent')
+  const newAtkPercent = input.value.atkPercent + getChangeValue('deltaAtkPercent')
+
+  if (![newBaseInt, newBaseAtk, newIntPercent, newAtkPercent].every(Number.isFinite)) {
+    return '变更参数过大，结果超出可计算范围'
+  }
+  const newPanelInt = newBaseInt * (1 + newIntPercent / 100)
+  const newPanelAtk = (newPanelInt / STAT_PANEL_DIVISOR) * newBaseAtk * (1 + newAtkPercent / 100)
+  if (![newPanelInt, newPanelAtk].every(Number.isFinite)) {
+    return '变更参数过大，结果超出可计算范围'
+  }
+  if (newBaseInt <= 0) return '变更后基础力智需大于 0'
+  if (newBaseAtk <= 0) return '变更后基础物魔攻需大于 0'
+  if (newIntPercent < 0) return '变更后力智百分比不能小于 0%'
+  if (newAtkPercent < 0) return '变更后物魔攻百分比不能小于 0%'
+  return ''
+})
+
+const statChange = computed(() => {
+  if (!result.value || changeValidationMessage.value) return null
+  return calculateStatChange({
+    baseInt: result.value.baseInt,
+    baseAtk: result.value.baseAtk,
+    intPercent: input.value.intPercent,
+    atkPercent: input.value.atkPercent,
+    deltaBaseInt: getChangeValue('deltaBaseInt'),
+    deltaBaseAtk: getChangeValue('deltaBaseAtk'),
+    deltaIntPercent: getChangeValue('deltaIntPercent'),
+    deltaAtkPercent: getChangeValue('deltaAtkPercent')
+  })
+})
+
+const changeTone = computed(() => {
+  if (!statChange.value || statChange.value.panelAtkDelta === 0) return 'secondary'
+  return statChange.value.panelAtkDelta > 0 ? 'success' : 'danger'
+})
+
+const getDragonSkillValue = (key) => {
+  return isBlank(dragonInput.value[key]) ? 0 : dragonInput.value[key]
+}
+
+const dragonTier = computed(() => {
+  return DRAGON_SCALE.tiers.find(tier => tier.layers === dragonInput.value.layers) || null
+})
+
+const dragonCap = computed(() => dragonTier.value?.buffCap ?? 0)
+
+const dragonValidationMessage = computed(() => {
+  if (!hasValidPanelInt.value) return ''
+  if (!dragonTier.value) return '请选择有效的龙鳞套装层数'
+  const skillFields = [
+    { key: 'standingSkillAttack', label: '角色站街技攻' },
+    { key: 'passiveSkillAttack', label: '技能被动技攻' },
+    { key: 'activeSkillAttack', label: '进图生效技攻加成' }
+  ]
+  for (const { key, label } of skillFields) {
+    const value = dragonInput.value[key]
+    if (!isBlank(value) && (!isValidNumber(value) || value < 0)) {
+      return `${label}需为不小于 0 的数字`
+    }
+  }
+  const standingSkillAttack = getDragonSkillValue('standingSkillAttack')
+  const passiveSkillAttack = getDragonSkillValue('passiveSkillAttack')
+  // 默认两项都为 0 时代表尚未填写技攻，不触发关系校验；一旦填写任一非零值，站街技攻必须严格大于被动技攻
+  if ((standingSkillAttack > 0 || passiveSkillAttack > 0) && standingSkillAttack <= passiveSkillAttack) {
+    return '角色站街技攻必须大于技能被动技攻'
+  }
+  return ''
+})
+
+const dragonResult = computed(() => {
+  if (!hasValidPanelInt.value || dragonValidationMessage.value) return null
+  return calculateDragonScaleSkillAttack({
+    strength: input.value.panelInt,
+    layers: dragonInput.value.layers
+  })
+})
+
+const dragonTotals = computed(() => {
+  if (!dragonResult.value || dragonValidationMessage.value || !dragonTier.value) return null
+  return calculateSkillAttackTotals({
+    standingSkillAttack: getDragonSkillValue('standingSkillAttack'),
+    passiveSkillAttack: getDragonSkillValue('passiveSkillAttack'),
+    dragonScaleSkillAttack: dragonResult.value.setSkillAttack,
+    activeSkillAttack: getDragonSkillValue('activeSkillAttack')
+  })
+})
+
+const dragonCapExceeded = computed(() => {
+  return Boolean(dragonTotals.value) &&
+    dragonTotals.value.equipmentSkillAttack > dragonCap.value
+})
+
+const quickGroups = computed(() => PERCENT_QUICK_GROUPS[quickSelectType.value])
+const activeQuickSelections = computed(() => quickDraftSelections.value)
+
+const calculateQuickTotalFor = (type, selections, setPotentialGrade, setPotentialLevel) => {
+  return PERCENT_QUICK_GROUPS[type].reduce((total, group) => {
     if (group.key === 'setPotential') {
       const option = group.options.find(item =>
-        item.grade === quickSetPotentialGrade.value &&
-        (item.grade === '超凡' || item.level === quickSetPotentialLevel.value)
+        item.grade === setPotentialGrade &&
+        (item.grade === '超凡' || item.level === setPotentialLevel)
       )
       return total + (option ? option.value : 0)
     }
-    const selected = activeQuickSelections.value[group.key]
+    const selected = selections[group.key]
     if (group.type === 'toggle') {
       return total + (selected ? group.value : 0)
     }
     return total + (selected || 0)
   }, 0)
+}
+
+const quickTotal = computed(() => {
+  return calculateQuickTotalFor(
+    quickSelectType.value,
+    quickDraftSelections.value,
+    quickDraftSetPotentialGrade.value,
+    quickDraftSetPotentialLevel.value
+  )
 })
 
-const hasQuickSelection = computed(() => quickTotal.value > 0)
+const quickSetPotentialIncomplete = computed(() => {
+  return Boolean(quickDraftSetPotentialGrade.value) &&
+    quickDraftSetPotentialGrade.value !== '超凡' &&
+    !quickDraftSetPotentialLevel.value
+})
 
 const oldestSavedRecord = computed(() => {
   return savedRecords.value[savedRecords.value.length - 1] || null
@@ -566,19 +1034,31 @@ const savedRecordRows = computed(() => {
 })
 
 const hasAnyInput = computed(() => {
-  return input.value.panelInt !== null ||
-    input.value.panelAtk !== null ||
-    input.value.intPercent !== 0 ||
-    input.value.atkPercent !== 0
+  return !isBlank(input.value.panelInt) ||
+    !isBlank(input.value.panelAtk) ||
+    (!isBlank(input.value.intPercent) && input.value.intPercent !== 0) ||
+    (!isBlank(input.value.atkPercent) && input.value.atkPercent !== 0)
 })
 
 const numberFormatter = new Intl.NumberFormat('zh-CN', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2
 })
+const integerFormatter = new Intl.NumberFormat('zh-CN', {
+  maximumFractionDigits: 0
+})
+const oneDecimalPercentFormatter = new Intl.NumberFormat('zh-CN', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1
+})
 
 const formatNumber = (value) => numberFormatter.format(value)
 const formatPercent = (value) => `${numberFormatter.format(value)}%`
+const formatPercentOne = (value) => `${oneDecimalPercentFormatter.format(value)}%`
+const formatIntegerPercent = (value) => `${integerFormatter.format(value)}%`
+const formatSignedNumber = (value) => `${value > 0 ? '+' : ''}${formatNumber(value)}`
+// 提升率是比值（0.1986），展示时换算成百分数
+const formatSignedPercent = (value) => `${value > 0 ? '+' : ''}${numberFormatter.format(value * 100)}%`
 
 const currentQuickPercentText = computed(() => {
   const value = quickSelectType.value === 'int' ? input.value.intPercent : input.value.atkPercent
@@ -588,8 +1068,8 @@ const currentQuickPercentText = computed(() => {
 const isQuickOptionSelected = (key, value) => activeQuickSelections.value[key] === value
 
 const handleSetPotentialGradeChange = () => {
-  if (!quickSetPotentialGrade.value || quickSetPotentialGrade.value === '超凡') {
-    quickSetPotentialLevel.value = null
+  if (!quickDraftSetPotentialGrade.value || quickDraftSetPotentialGrade.value === '超凡') {
+    quickDraftSetPotentialLevel.value = null
   }
 }
 
@@ -600,6 +1080,9 @@ const toggleQuickOption = (key, value) => {
 
 const openQuickSelect = (type) => {
   quickSelectType.value = type
+  quickDraftSelections.value = { ...quickSelections.value[type] }
+  quickDraftSetPotentialGrade.value = quickSetPotentialGrade.value
+  quickDraftSetPotentialLevel.value = quickSetPotentialLevel.value
   showQuickSelect.value = true
 }
 
@@ -608,13 +1091,15 @@ const closeQuickSelect = () => {
 }
 
 const resetQuickSelections = () => {
-  quickSelections.value[quickSelectType.value] = createQuickSelections(quickSelectType.value, false)
-  quickSetPotentialGrade.value = null
-  quickSetPotentialLevel.value = null
+  quickDraftSelections.value = createQuickSelections(quickSelectType.value, false)
+  quickDraftSetPotentialGrade.value = null
+  quickDraftSetPotentialLevel.value = null
 }
 
 const applyQuickSelect = () => {
-  if (!hasQuickSelection.value) return
+  quickSelections.value[quickSelectType.value] = { ...quickDraftSelections.value }
+  quickSetPotentialGrade.value = quickDraftSetPotentialGrade.value
+  quickSetPotentialLevel.value = quickDraftSetPotentialLevel.value
   if (quickSelectType.value === 'int') {
     input.value.intPercent = quickTotal.value
   } else {
@@ -632,14 +1117,35 @@ const dateTimeFormatter = new Intl.DateTimeFormat('zh-CN', {
   hour12: false
 })
 
-const formatDateTime = (timestamp) => dateTimeFormatter.format(new Date(timestamp))
+const formatDateTime = (timestamp) => {
+  const date = new Date(timestamp)
+  return Number.isNaN(date.getTime()) ? '时间无效' : dateTimeFormatter.format(date)
+}
 
-const createQuickSelectionSnapshot = () => ({
-  int: { ...quickSelections.value.int },
-  atk: { ...quickSelections.value.atk },
-  setPotentialGrade: quickSetPotentialGrade.value,
-  setPotentialLevel: quickSetPotentialLevel.value
-})
+const createQuickSelectionSnapshot = (values = input.value) => {
+  const intTotal = calculateQuickTotalFor(
+    'int',
+    quickSelections.value.int,
+    quickSetPotentialGrade.value,
+    quickSetPotentialLevel.value
+  )
+  const atkTotal = calculateQuickTotalFor(
+    'atk',
+    quickSelections.value.atk,
+    quickSetPotentialGrade.value,
+    quickSetPotentialLevel.value
+  )
+  const intMatches = Number.isFinite(values.intPercent) && Math.abs(values.intPercent - intTotal) < 1e-9
+  const atkMatches = Number.isFinite(values.atkPercent) && Math.abs(values.atkPercent - atkTotal) < 1e-9
+
+  return {
+    int: intMatches ? { ...quickSelections.value.int } : createQuickSelections('int', false),
+    atk: atkMatches ? { ...quickSelections.value.atk } : createQuickSelections('atk', false),
+    // 两个百分比都不是快速选择算出来的话，套装潜能也不应被当作已使用
+    setPotentialGrade: intMatches || atkMatches ? quickSetPotentialGrade.value : null,
+    setPotentialLevel: intMatches || atkMatches ? quickSetPotentialLevel.value : null
+  }
+}
 
 const resetQuickSelectionState = () => {
   quickSelections.value = {
@@ -669,14 +1175,14 @@ const applyQuickSelectionSnapshot = (snapshot) => {
   quickSetPotentialLevel.value = typeof snapshot.setPotentialLevel === 'string' ? snapshot.setPotentialLevel : null
 }
 
-const createRecord = () => ({
+const createRecord = (values = input.value) => ({
   id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
   savedAt: Date.now(),
-  panelInt: input.value.panelInt,
-  panelAtk: input.value.panelAtk,
-  intPercent: input.value.intPercent,
-  atkPercent: input.value.atkPercent,
-  quickSelections: createQuickSelectionSnapshot()
+  panelInt: values.panelInt,
+  panelAtk: values.panelAtk,
+  intPercent: values.intPercent,
+  atkPercent: values.atkPercent,
+  quickSelections: createQuickSelectionSnapshot(values)
 })
 
 const commitRecord = (record) => {
@@ -690,25 +1196,78 @@ const commitRecord = (record) => {
 
 const requestSave = () => {
   if (!canCalculate.value) return
+  changeSaveFeedback.value = ''
   const record = createRecord()
   if (savedRecords.value.length >= MAX_SAVED_STAT_RECORDS) {
     pendingRecord.value = record
+    pendingConversionValues.value = null
     showOverwriteConfirm.value = true
     return
   }
   commitRecord(record)
 }
 
+const applyConvertedInput = (values) => {
+  input.value = {
+    panelInt: values.panelInt,
+    panelAtk: values.panelAtk,
+    intPercent: values.intPercent,
+    atkPercent: values.atkPercent
+  }
+  changeInput.value = {
+    deltaBaseInt: 0,
+    deltaBaseAtk: 0,
+    deltaIntPercent: 0,
+    deltaAtkPercent: 0
+  }
+}
+
+const markConversionSaved = () => {
+  changeSaveFeedback.value = `已转换为站街数据并保存（${savedRecords.value.length}/${MAX_SAVED_STAT_RECORDS}）`
+  saveFeedback.value = changeSaveFeedback.value
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+const convertChangeToStandingAndSave = () => {
+  if (!statChange.value) return
+  const convertedValues = {
+    // 站街面板按两位小数保存，避免输入框出现超长浮点数
+    panelInt: Math.round(statChange.value.newPanelInt * 100) / 100,
+    panelAtk: Math.round(statChange.value.newPanelAtk * 100) / 100,
+    intPercent: statChange.value.newIntPercent,
+    atkPercent: statChange.value.newAtkPercent
+  }
+  const record = createRecord(convertedValues)
+
+  if (savedRecords.value.length >= MAX_SAVED_STAT_RECORDS) {
+    pendingRecord.value = record
+    pendingConversionValues.value = convertedValues
+    showOverwriteConfirm.value = true
+    return
+  }
+
+  applyConvertedInput(convertedValues)
+  commitRecord(record)
+  markConversionSaved()
+}
+
 const cancelOverwrite = () => {
   showOverwriteConfirm.value = false
   pendingRecord.value = null
+  pendingConversionValues.value = null
 }
 
 const confirmOverwrite = () => {
   const record = pendingRecord.value
+  const conversionValues = pendingConversionValues.value
   showOverwriteConfirm.value = false
   pendingRecord.value = null
-  if (record) commitRecord(record)
+  pendingConversionValues.value = null
+  if (record) {
+    if (conversionValues) applyConvertedInput(conversionValues)
+    commitRecord(record)
+  }
+  if (conversionValues) markConversionSaved()
 }
 
 const importRecord = (record) => {
@@ -718,6 +1277,13 @@ const importRecord = (record) => {
     intPercent: record.intPercent,
     atkPercent: record.atkPercent
   }
+  changeInput.value = {
+    deltaBaseInt: 0,
+    deltaBaseAtk: 0,
+    deltaIntPercent: 0,
+    deltaAtkPercent: 0
+  }
+  changeSaveFeedback.value = ''
   applyQuickSelectionSnapshot(record.quickSelections)
   saveFeedback.value = `已导入 ${formatDateTime(record.savedAt)} 的记录`
   window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -744,6 +1310,14 @@ const resetInput = () => {
     intPercent: 0,
     atkPercent: 0
   }
+  changeInput.value = {
+    deltaBaseInt: 0,
+    deltaBaseAtk: 0,
+    deltaIntPercent: 0,
+    deltaAtkPercent: 0
+  }
+  dragonInput.value = createDragonInput()
+  changeSaveFeedback.value = ''
   resetQuickSelectionState()
   saveFeedback.value = ''
 }

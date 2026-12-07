@@ -1,4 +1,4 @@
-import { STAT_PANEL_DIVISOR } from '../constants/statData'
+import { DRAGON_SCALE, MAGIC_SEAL_STATS, STAT_PANEL_DIVISOR } from '../constants/statData'
 
 /**
  * 由站街面板倒推基础力智/基础物魔攻，并计算 1 点基础物魔攻的等效力智。
@@ -33,5 +33,117 @@ export const calculateStatConversion = ({ panelInt, panelAtk, intPercent, atkPer
     panelAtkPerPanelInt,
     equivalentBaseInt,
     equivalentPanelInt
+  }
+}
+
+/**
+ * 魔法封印词条推荐：
+ * 物魔攻 +9 的等效力智为 equivalentBaseInt × 9，与力智 +23 比较；
+ * 等价于 equivalentBaseInt 是否大于 23 / 9。
+ */
+export const evaluateMagicSealChoice = (equivalentBaseInt) => {
+  const threshold = MAGIC_SEAL_STATS.int / MAGIC_SEAL_STATS.atk
+  return {
+    recommended: equivalentBaseInt > threshold ? 'atk' : 'int',
+    threshold,
+    attackEquivalentInt: equivalentBaseInt * MAGIC_SEAL_STATS.atk
+  }
+}
+
+/**
+ * 计算基础力智、基础物魔攻、力智百分比、物魔攻百分比变化后的面板物魔攻。
+ * 百分比参数均为百分数；deltaIntPercent / deltaAtkPercent 为百分点变化。
+ */
+export const calculateStatChange = ({
+  baseInt,
+  baseAtk,
+  intPercent,
+  atkPercent,
+  deltaBaseInt = 0,
+  deltaBaseAtk = 0,
+  deltaIntPercent = 0,
+  deltaAtkPercent = 0
+}) => {
+  const newBaseInt = baseInt + deltaBaseInt
+  const newBaseAtk = baseAtk + deltaBaseAtk
+  const newIntPercent = intPercent + deltaIntPercent
+  const newAtkPercent = atkPercent + deltaAtkPercent
+
+  const oldIntRate = 1 + intPercent / 100
+  const oldAtkRate = 1 + atkPercent / 100
+  const newIntRate = 1 + newIntPercent / 100
+  const newAtkRate = 1 + newAtkPercent / 100
+
+  const oldPanelInt = baseInt * oldIntRate
+  const oldPanelAtk = (oldPanelInt / STAT_PANEL_DIVISOR) * baseAtk * oldAtkRate
+  const newPanelInt = newBaseInt * newIntRate
+  const newPanelAtk = (newPanelInt / STAT_PANEL_DIVISOR) * newBaseAtk * newAtkRate
+
+  return {
+    newBaseInt,
+    newBaseAtk,
+    newIntPercent,
+    newAtkPercent,
+    oldPanelInt,
+    oldPanelAtk,
+    newPanelInt,
+    newPanelAtk,
+    panelAtkDelta: newPanelAtk - oldPanelAtk,
+    panelAtkChangeRate: oldPanelAtk === 0 ? 0 : (newPanelAtk - oldPanelAtk) / oldPanelAtk
+  }
+}
+
+/**
+ * 龙鳞套装技攻：
+ * 每层 = 1% + floor(力智/1000) × 0.07%
+ * 套装技攻 = floor(层数 × 每层)
+ */
+export const calculateDragonScaleSkillAttack = ({ strength, layers }) => {
+  const strengthTier = Math.floor(strength / DRAGON_SCALE.strengthStep)
+  // 0.07 无法被二进制浮点精确表示，直接用小数相乘会出现
+  // 120 × (1 + 15 × 0.07) = 245.999… 被 floor 成 245 的问题。
+  // 这里统一换成 0.01% 的整数单位，先做整数乘法再取整。
+  const percentUnit = 100
+  const perLayerUnits = Math.round(DRAGON_SCALE.basePerLayer * percentUnit) +
+    strengthTier * Math.round(DRAGON_SCALE.perThousand * percentUnit)
+  const perLayer = perLayerUnits / percentUnit
+  const rawSetSkillAttack = (layers * perLayerUnits) / percentUnit
+  const setSkillAttack = Math.floor((layers * perLayerUnits) / percentUnit)
+
+  return {
+    strengthTier,
+    perLayer,
+    rawSetSkillAttack,
+    setSkillAttack
+  }
+}
+
+/**
+ * 基础装备技攻 = (1 + 角色站街技攻) / (1 + 技能被动技攻) - 1
+ * 装备总技攻加成 = (1 + 基础装备技攻) × (1 + 龙鳞套技攻) × (1 + 进图生效技攻) - 1
+ * 最终技攻 = (1 + 装备总技攻加成) × (1 + 技能被动技攻) - 1
+ * 所有输入/输出百分比均按百分数处理。
+ */
+export const calculateSkillAttackTotals = ({
+  standingSkillAttack,
+  passiveSkillAttack,
+  dragonScaleSkillAttack,
+  activeSkillAttack = 0
+}) => {
+  const baseEquipmentSkillAttack = ((1 + standingSkillAttack / 100) / (1 + passiveSkillAttack / 100) - 1) * 100
+  const equipmentSkillAttack = (
+    (1 + baseEquipmentSkillAttack / 100) *
+    (1 + dragonScaleSkillAttack / 100) *
+    (1 + activeSkillAttack / 100) - 1
+  ) * 100
+  const finalSkillAttack = (
+    (1 + equipmentSkillAttack / 100) *
+    (1 + passiveSkillAttack / 100) - 1
+  ) * 100
+
+  return {
+    baseEquipmentSkillAttack,
+    equipmentSkillAttack,
+    finalSkillAttack
   }
 }

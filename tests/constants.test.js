@@ -22,8 +22,14 @@ import {
   failureRuleSummaries
 } from '../src/constants/amplifyData.js'
 import { synthesize, generateEntries } from '../src/utils/synthesis.js'
-import { PERCENT_QUICK_GROUPS, STAT_PANEL_DIVISOR } from '../src/constants/statData.js'
-import { calculateStatConversion } from '../src/utils/statCalculator.js'
+import { DRAGON_SCALE, MAGIC_SEAL_STATS, PERCENT_QUICK_GROUPS, STAT_PANEL_DIVISOR } from '../src/constants/statData.js'
+import {
+  calculateDragonScaleSkillAttack,
+  calculateSkillAttackTotals,
+  calculateStatChange,
+  calculateStatConversion,
+  evaluateMagicSealChoice
+} from '../src/utils/statCalculator.js'
 import { MAX_SAVED_STAT_RECORDS, addStatRecord, normalizeStatRecords } from '../src/utils/statRecords.js'
 
 // ---------- 源石 ----------
@@ -431,6 +437,135 @@ test('百分比为 0 时换算退化为直观比例', () => {
   assert.equal(result.equivalentPanelInt, 25)
 })
 
+test('魔法封印按 23/9 阈值推荐词条', () => {
+  assert.deepEqual(MAGIC_SEAL_STATS, { atk: 9, int: 23 })
+
+  const attackChoice = evaluateMagicSealChoice(2.6)
+  assert.equal(attackChoice.recommended, 'atk')
+  assert.ok(Math.abs(attackChoice.threshold - 23 / 9) < 1e-9)
+  assert.ok(Math.abs(attackChoice.attackEquivalentInt - 23.4) < 1e-9)
+
+  assert.equal(evaluateMagicSealChoice(2.5).recommended, 'int')
+  // 等于判定线时按「不大于」处理，推荐力智
+  assert.equal(evaluateMagicSealChoice(MAGIC_SEAL_STATS.int / MAGIC_SEAL_STATS.atk).recommended, 'int')
+})
+
+test('基础属性与百分比变化后可计算新的面板物魔攻', () => {
+  const base = calculateStatConversion({
+    panelInt: 5000,
+    panelAtk: 3000,
+    intPercent: 30,
+    atkPercent: 20
+  })
+  const change = calculateStatChange({
+    baseInt: base.baseInt,
+    baseAtk: base.baseAtk,
+    intPercent: 30,
+    atkPercent: 20,
+    deltaBaseInt: 100,
+    deltaBaseAtk: 10,
+    deltaIntPercent: 5,
+    deltaAtkPercent: 5
+  })
+
+  assert.ok(Math.abs(change.oldPanelAtk - 3000) < 1e-9)
+  assert.ok(Math.abs(change.newBaseInt - (base.baseInt + 100)) < 1e-9)
+  assert.ok(Math.abs(change.newBaseAtk - (base.baseAtk + 10)) < 1e-9)
+  assert.equal(change.newIntPercent, 35)
+  assert.equal(change.newAtkPercent, 25)
+
+  const expectedNewPanelAtk = (change.newPanelInt / STAT_PANEL_DIVISOR) * change.newBaseAtk * 1.25
+  assert.ok(Math.abs(change.newPanelAtk - expectedNewPanelAtk) < 1e-9)
+  assert.ok(change.panelAtkDelta > 0)
+  assert.ok(change.panelAtkChangeRate > 0)
+})
+
+test('负向变化会返回负提升', () => {
+  const base = calculateStatConversion({
+    panelInt: 5000,
+    panelAtk: 3000,
+    intPercent: 30,
+    atkPercent: 20
+  })
+  const change = calculateStatChange({
+    baseInt: base.baseInt,
+    baseAtk: base.baseAtk,
+    intPercent: 30,
+    atkPercent: 20,
+    deltaBaseAtk: -20,
+    deltaAtkPercent: -10
+  })
+
+  assert.ok(change.newPanelAtk < change.oldPanelAtk)
+  assert.ok(change.panelAtkDelta < 0)
+  assert.ok(change.panelAtkChangeRate < 0)
+})
+
+test('龙鳞套装技攻按整千力智与层数向下取整', () => {
+  assert.deepEqual(DRAGON_SCALE, {
+    strengthStep: 1000,
+    basePerLayer: 1,
+    perThousand: 0.07,
+    tiers: [
+      { grade: '史诗', layers: 70, buffCap: 9500 },
+      { grade: '传世', layers: 90, buffCap: 10500 },
+      { grade: '超凡', layers: 120, buffCap: 11500 }
+    ]
+  })
+
+  const result = calculateDragonScaleSkillAttack({
+    strength: 22777,
+    layers: 70
+  })
+  assert.equal(result.strengthTier, 22)
+  assert.ok(Math.abs(result.perLayer - 2.54) < 1e-9)
+  assert.ok(Math.abs(result.rawSetSkillAttack - 177.8) < 1e-9)
+  assert.equal(result.setSkillAttack, 177)
+
+  assert.equal(calculateDragonScaleSkillAttack({ strength: 22999, layers: 70 }).setSkillAttack, 177)
+  assert.equal(calculateDragonScaleSkillAttack({ strength: 23000, layers: 70 }).setSkillAttack, 182)
+  assert.equal(calculateDragonScaleSkillAttack({ strength: 22777, layers: 69 }).setSkillAttack, 175)
+  assert.equal(calculateDragonScaleSkillAttack({ strength: 22777, layers: 90 }).setSkillAttack, 228)
+  assert.equal(calculateDragonScaleSkillAttack({ strength: 22777, layers: 120 }).setSkillAttack, 304)
+
+  // 120 × (1 + 15 × 0.07) 数学上是 246，不能被浮点误差 floor 成 245
+  const exactBoundary = calculateDragonScaleSkillAttack({ strength: 15000, layers: 120 })
+  assert.ok(Math.abs(exactBoundary.perLayer - 2.05) < 1e-9)
+  assert.ok(Math.abs(exactBoundary.rawSetSkillAttack - 246) < 1e-9)
+  assert.equal(exactBoundary.setSkillAttack, 246)
+})
+
+test('基础装备技攻、装备总技攻与最终技攻按技攻公式计算', () => {
+  const totals = calculateSkillAttackTotals({
+    standingSkillAttack: 100,
+    passiveSkillAttack: 0,
+    dragonScaleSkillAttack: 177,
+    activeSkillAttack: 2.5
+  })
+
+  assert.equal(totals.baseEquipmentSkillAttack, 100)
+  assert.ok(Math.abs(totals.equipmentSkillAttack - 467.85) < 1e-9)
+  assert.ok(Math.abs(totals.finalSkillAttack - 467.85) < 1e-9)
+
+  const reference = calculateSkillAttackTotals({
+    standingSkillAttack: 0,
+    passiveSkillAttack: 0,
+    dragonScaleSkillAttack: 177,
+    activeSkillAttack: 2.5
+  })
+  assert.ok(Math.abs(reference.equipmentSkillAttack - 183.925) < 1e-9)
+
+  const withPassive = calculateSkillAttackTotals({
+    standingSkillAttack: 100,
+    passiveSkillAttack: 100,
+    dragonScaleSkillAttack: 0,
+    activeSkillAttack: 0
+  })
+  assert.equal(withPassive.baseEquipmentSkillAttack, 0)
+  assert.equal(withPassive.equipmentSkillAttack, 0)
+  assert.equal(withPassive.finalSkillAttack, 100)
+})
+
 // ---------- 力智 / 物魔攻输入记录 ----------
 
 const makeStatRecord = (index) => ({
@@ -461,13 +596,17 @@ test('异常保存记录会被过滤并限制最多 20 条', () => {
     valid,
     null,
     { ...makeStatRecord(1), panelInt: '5000' },
-    ...Array.from({ length: 25 }, (_, i) => makeStatRecord(i + 2))
+    { ...makeStatRecord(2), savedAt: 1e308 },
+    { ...makeStatRecord(3), panelInt: 0 },
+    ...Array.from({ length: 25 }, (_, i) => makeStatRecord(i + 4))
   ]
 
   const normalized = normalizeStatRecords(records)
   assert.equal(normalized.length, MAX_SAVED_STAT_RECORDS)
-  assert.ok(normalized.every(record => typeof record.panelInt === 'number'))
+  assert.ok(normalized.every(record => typeof record.panelInt === 'number' && record.panelInt > 0))
+  assert.ok(normalized.every(record => record.savedAt >= 0 && record.savedAt <= 8640000000000000))
   assert.equal(normalizeStatRecords('not-an-array').length, 0)
+  assert.equal(addStatRecord([], { ...valid, panelInt: Number.NaN }).length, 0)
 })
 
 test('保存记录保留快速选择快照字段', () => {

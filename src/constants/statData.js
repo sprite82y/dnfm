@@ -2,6 +2,24 @@
 // 站街物魔攻 = 站街力智 / STAT_PANEL_DIVISOR × 基础物魔攻 × (1 + 物魔攻百分比加成)
 export const STAT_PANEL_DIVISOR = 250
 
+// 魔法封印可选词条：物魔攻 +9 / 力智 +23
+export const MAGIC_SEAL_STATS = {
+  atk: 9,
+  int: 23
+}
+
+// 龙鳞套装：每层 1% 技攻，每 1000 力智为每层额外 +0.07% 技攻
+export const DRAGON_SCALE = {
+  strengthStep: 1000,
+  basePerLayer: 1,
+  perThousand: 0.07,
+  tiers: [
+    { grade: '史诗', layers: 70, buffCap: 9500 },
+    { grade: '传世', layers: 90, buffCap: 10500 },
+    { grade: '超凡', layers: 120, buffCap: 11500 }
+  ]
+}
+
 // 百分比快速选择的游戏内数据。
 // type：single=按钮单选；select=下拉单选；toggle=固定加成开关。
 const SET_POTENTIAL_GRADES = ['稀有', '神器', '史诗', '传世']
