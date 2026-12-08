@@ -30,7 +30,7 @@ import {
   failureRuleSummaries
 } from '../src/constants/amplifyData.js'
 import { synthesize, generateEntries } from '../src/utils/synthesis.js'
-import { DRAGON_SCALE, FILM_SKILL_ATTACK_PRESETS, MAGIC_SEAL_STATS, PASSIVE_SKILL_ATTACK_PRESETS, PERCENT_QUICK_GROUPS, STAT_PANEL_DIVISOR } from '../src/constants/statData.js'
+import { DRAGON_SCALE, FILM_SKILL_ATTACK_PRESETS, MAGIC_SEAL_STATS, PASSIVE_SKILL_ATTACK_PRESETS, PERCENT_QUICK_GROUPS, STAT_PANEL_DIVISOR, BUFF_SKILL_ATTACK_PRESETS } from '../src/constants/statData.js'
 import {
   calculateDragonProgress,
   calculateDragonScaleSkillAttack,
@@ -46,6 +46,7 @@ import {
   calculateDamageMultiplier,
   calculateElementDamageMultiplier,
   calculateExpectedDamage,
+  calculatePanelSkillAttackMultiplier,
   calculateSkillAttackMultiplier
 } from '../src/utils/damageCalculator.js'
 import {
@@ -566,6 +567,7 @@ test('龙鳞套装技攻按整千力智与层数向下取整', () => {
 
 test('技能被动技攻快速档位与龙鳞成长提示计算', () => {
   assert.deepEqual(PASSIVE_SKILL_ATTACK_PRESETS, [14, 27])
+  assert.deepEqual(BUFF_SKILL_ATTACK_PRESETS, [12.5, 13])
   assert.deepEqual(FILM_SKILL_ATTACK_PRESETS, [2.5, 2.5, 5])
   assert.ok(Math.abs(calculateEquipmentSkillAttackProduct(FILM_SKILL_ATTACK_PRESETS) - 10.315625) < 1e-9)
 
@@ -708,7 +710,7 @@ test('伤害倍率的固定数值符合游戏口径', () => {
   assert.equal(DAMAGE_SKILL_ATTACK_RATE, 100)
 })
 
-test('有效属强与属性乘区按 1 + 5% + 有效属强/220 计算', () => {
+test('有效属强与属强乘区按 1 + 5% + 有效属强/220 计算', () => {
   const element = calculateElementDamageMultiplier({
     elementalStrength: 300,
     elementalResistance: 80
@@ -761,6 +763,43 @@ test('异常伤害作为独立乘区与黄白字乘算', () => {
   assert.ok(
     Math.abs(withAbnormal.finalMultiplier / withoutAbnormal.finalMultiplier - 1.3) < 1e-9
   )
+})
+
+test('站街技攻、被动技攻、buff技攻按面板技攻口径折算', () => {
+  // 站街技攻 100%、被动 14%：还原为基础装备技攻 75.4386%，再乘回被动 = 200%
+  const standing = calculatePanelSkillAttackMultiplier({
+    standingSkillAttack: 100,
+    passiveSkillAttack: 14
+  })
+  assert.ok(Math.abs(standing.baseEquipmentSkillAttack - ((2 / 1.14) - 1) * 100) < 1e-9)
+  assert.ok(Math.abs(standing.multiplier - 2) < 1e-9)
+
+  // 进图主动释放 12.5% buff：技能技攻击部分变为 1 + 14% + 12.5% = 1.265
+  const withBuff = calculatePanelSkillAttackMultiplier({
+    standingSkillAttack: 100,
+    passiveSkillAttack: 14,
+    buffSkillAttack: 12.5,
+    buffSkillAttackActive: true
+  })
+  assert.ok(Math.abs(withBuff.effectiveSkillAttack - 26.5) < 1e-9)
+  assert.ok(Math.abs(withBuff.multiplier - (2 / 1.14) * 1.265) < 1e-9)
+
+  // 未勾选进图释放时不计算 buff
+  const withoutBuff = calculatePanelSkillAttackMultiplier({
+    standingSkillAttack: 100,
+    passiveSkillAttack: 14,
+    buffSkillAttack: 12.5,
+    buffSkillAttackActive: false
+  })
+  assert.ok(Math.abs(withoutBuff.multiplier - 2) < 1e-9)
+
+  // 额外技攻在装备技攻部分乘算：100% 站街 + 10% 额外 = 220%
+  const withExtra = calculatePanelSkillAttackMultiplier({
+    standingSkillAttack: 100,
+    passiveSkillAttack: 14,
+    extraSkillAttackEntries: [10]
+  })
+  assert.ok(Math.abs(withExtra.multiplier - 2.2) < 1e-9)
 })
 
 test('伤害倍率汇总黄字、白字、暴击、属性与技攻乘区', () => {
@@ -824,6 +863,10 @@ const makeDamageRecord = (index) => ({
   elementalStrength: 220,
   elementalResistance: 0,
   elementalWhite: 20,
+  standingSkillAttack: 100,
+  passiveSkillAttack: 14,
+  buffSkillAttack: 12.5,
+  buffSkillAttackActive: true,
   skillAttackEntries: [10, 20]
 })
 
@@ -855,11 +898,19 @@ test('异常伤害倍率记录会被过滤', () => {
   assert.equal(normalizeDamageRecords('not-an-array').length, 0)
 })
 
-test('旧版伤害倍率记录缺少异常伤害字段时按 0 兼容', () => {
+test('旧版伤害倍率记录缺少新增字段时按默认值兼容', () => {
   const legacyRecord = { ...makeDamageRecord(0) }
   delete legacyRecord.abnormalDamage
+  delete legacyRecord.standingSkillAttack
+  delete legacyRecord.passiveSkillAttack
+  delete legacyRecord.buffSkillAttack
+  delete legacyRecord.buffSkillAttackActive
 
   const normalized = normalizeDamageRecords([legacyRecord])
   assert.equal(normalized.length, 1)
   assert.equal(normalized[0].abnormalDamage, 0)
+  assert.equal(normalized[0].standingSkillAttack, 0)
+  assert.equal(normalized[0].passiveSkillAttack, 0)
+  assert.equal(normalized[0].buffSkillAttack, 0)
+  assert.equal(normalized[0].buffSkillAttackActive, false)
 })

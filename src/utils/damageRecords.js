@@ -12,10 +12,14 @@ const MAX_SKILL_ATTACK_ENTRIES = 50
 
 const isNonNegativeNumber = (value) => Number.isFinite(value) && value >= 0
 
-// 兼容旧版本保存的记录：新增字段缺失时按 0 处理
+// 兼容旧版本保存的记录：新增字段缺失时按 0/false 处理
 const withRecordDefaults = (record) => ({
   ...record,
-  abnormalDamage: record.abnormalDamage ?? 0
+  abnormalDamage: record.abnormalDamage ?? 0,
+  standingSkillAttack: record.standingSkillAttack ?? 0,
+  passiveSkillAttack: record.passiveSkillAttack ?? 0,
+  buffSkillAttack: record.buffSkillAttack ?? 0,
+  buffSkillAttackActive: record.buffSkillAttackActive === true
 })
 
 const isValidRecord = (record) => {
@@ -35,6 +39,11 @@ const isValidRecord = (record) => {
     isNonNegativeNumber(record.elementalStrength) &&
     Number.isFinite(record.elementalResistance) &&
     isNonNegativeNumber(record.elementalWhite) &&
+    isNonNegativeNumber(record.standingSkillAttack ?? 0) &&
+    isNonNegativeNumber(record.passiveSkillAttack ?? 0) &&
+    isNonNegativeNumber(record.buffSkillAttack ?? 0) &&
+    (record.buffSkillAttackActive === undefined || typeof record.buffSkillAttackActive === 'boolean') &&
+    (record.passiveSkillAttack ?? 0) <= (record.standingSkillAttack ?? 0) &&
     Array.isArray(record.skillAttackEntries) &&
     record.skillAttackEntries.length <= MAX_SKILL_ATTACK_ENTRIES &&
     record.skillAttackEntries.every(isNonNegativeNumber)

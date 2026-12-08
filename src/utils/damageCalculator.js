@@ -4,10 +4,10 @@ import {
   ELEMENT_ATTACK_BASE_DAMAGE_RATE,
   ELEMENT_STRENGTH_PER_100_PERCENT
 } from '../constants/damageData'
-import { calculateEquipmentSkillAttackProduct } from './statCalculator'
+import { calculateEquipmentSkillAttackProduct, calculateSkillAttackTotals } from './statCalculator'
 
 /**
- * 属性乘区：1 + 5% + 有效属强 / 220
+ * 属强乘区：1 + 5% + 有效属强 / 220
  * 有效属强 = 属强 - 属抗
  */
 export const calculateElementDamageMultiplier = ({
@@ -46,13 +46,43 @@ export const calculateSkillAttackMultiplier = (entries = []) => {
 }
 
 /**
+ * 按「面板与技攻计算器」的口径计算技攻乘区：
+ * 装备技攻 = (1 + 站街技攻) / (1 + 技能被动技攻) - 1，再乘额外装备技攻
+ * 技能技攻 = 1 + 技能被动技攻 + 技能buff技攻（主动释放时）
+ * 技攻乘区 = (1 + 装备技攻) × 技能技攻
+ */
+export const calculatePanelSkillAttackMultiplier = ({
+  standingSkillAttack = 0,
+  passiveSkillAttack = 0,
+  buffSkillAttack = 0,
+  buffSkillAttackActive = false,
+  extraSkillAttackEntries = []
+} = {}) => {
+  const extraEquipmentSkillAttack = calculateEquipmentSkillAttackProduct(extraSkillAttackEntries)
+  const totals = calculateSkillAttackTotals({
+    standingSkillAttack,
+    passiveSkillAttack,
+    dragonScaleSkillAttack: extraEquipmentSkillAttack,
+    filmSkillAttack: 0
+  })
+  // buff 与被动同属技能技攻，按加算处理；未主动释放时不参与计算
+  const effectiveSkillAttack = passiveSkillAttack + (buffSkillAttackActive ? buffSkillAttack : 0)
+  return {
+    ...totals,
+    extraEquipmentSkillAttack,
+    effectiveSkillAttack,
+    multiplier: (1 + totals.equipmentSkillAttack / 100) * (1 + effectiveSkillAttack / 100)
+  }
+}
+
+/**
  * 汇总伤害倍率的六个乘区：
  * - 黄字乘区 = 1 + 伤害%
- * - 白字乘区 = 1 + (附加伤害% + 属性白字% × 属性乘区) / 100
+ * - 白字乘区 = 1 + (附加伤害% + 属性白字% × 属强乘区) / 100
  * - 异常伤害乘区 = 1 + 异常伤害%
  * - 暴击乘区 = 1 + 暴击率% × (50% + 暴击伤害提升%) / 100
- * - 属性乘区 = 1 + 5% + 有效属强 / 220
- * - 技攻乘区 = Π(1 + 技攻_i%)
+ * - 属强乘区 = 1 + 5% + 有效属强 / 220
+ * - 技攻乘区 = (1 + 装备技攻) × (1 + 技能被动技攻 + 技能buff技攻)
  * 所有百分比参数均按「百分数」传入，例如 20 表示 20%。
  */
 export const calculateDamageMultiplier = ({
@@ -64,6 +94,10 @@ export const calculateDamageMultiplier = ({
   elementalStrength = 0,
   elementalResistance = 0,
   elementalWhite = 0,
+  standingSkillAttack = 0,
+  passiveSkillAttack = 0,
+  buffSkillAttack = 0,
+  buffSkillAttackActive = false,
   skillAttackEntries = []
 }) => {
   const yellowMultiplier = 1 + yellowDamage / 100
@@ -71,16 +105,22 @@ export const calculateDamageMultiplier = ({
     elementalStrength,
     elementalResistance
   })
-  // 属性白字按团武属强算法：词条数值 × 属性乘区后计入白字总和
+  // 属性白字按团武属强算法：词条数值 × 属强乘区后计入白字总和
   const elementalWhiteDamage = elementalWhite * element.multiplier
   const totalWhiteDamage = whiteDamage + elementalWhiteDamage
   const whiteMultiplier = 1 + totalWhiteDamage / 100
   // 异常伤害与黄字、白字同类：多个异常伤害词条先加算，再作为独立乘区
   const abnormalMultiplier = 1 + abnormalDamage / 100
   const crit = calculateCritDamageMultiplier({ critRate, critDamageBonus })
-  const skillAttackMultiplier = calculateSkillAttackMultiplier(skillAttackEntries)
+  const skillAttack = calculatePanelSkillAttackMultiplier({
+    standingSkillAttack,
+    passiveSkillAttack,
+    buffSkillAttack,
+    buffSkillAttackActive,
+    extraSkillAttackEntries: skillAttackEntries
+  })
   const finalMultiplier = yellowMultiplier * whiteMultiplier * abnormalMultiplier *
-    crit.multiplier * element.multiplier * skillAttackMultiplier
+    crit.multiplier * element.multiplier * skillAttack.multiplier
 
   return {
     yellowMultiplier,
@@ -88,7 +128,8 @@ export const calculateDamageMultiplier = ({
     abnormalMultiplier,
     critMultiplier: crit.multiplier,
     elementMultiplier: element.multiplier,
-    skillAttackMultiplier,
+    skillAttackMultiplier: skillAttack.multiplier,
+    skillAttackBreakdown: skillAttack,
     effectiveElementalStrength: element.effectiveStrength,
     elementalWhiteDamage,
     totalWhiteDamage,

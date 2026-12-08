@@ -176,28 +176,122 @@
               </div>
             </div>
             <p class="form-text mb-4">
-              有效属强 = 属强 - 属抗；属性乘区 = 1 + {{ ELEMENT_ATTACK_BASE_DAMAGE_RATE }}% + 有效属强 / {{ ELEMENT_STRENGTH_PER_100_PERCENT }}（默认按有属性攻击计算）。属性白字按团武属强算法：实际值 = 属性白字 × 属性乘区，计入白字总和。
+              有效属强 = 属强 - 属抗；属强乘区 = 1 + {{ ELEMENT_ATTACK_BASE_DAMAGE_RATE }}% + 有效属强 / {{ ELEMENT_STRENGTH_PER_100_PERCENT }}（默认按有属性攻击计算）。属性白字按团武属强算法：实际值 = 属性白字 × 属强乘区，计入白字总和。
             </p>
 
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-              <h6 class="text-uppercase text-muted small fw-bold mb-0">技攻百分比</h6>
+              <h6 class="text-uppercase text-muted small fw-bold mb-0">技攻</h6>
               <button type="button" class="btn btn-sm btn-outline-primary" @click="addSkillAttackEntry">
-                + 添加技攻
+                + 添加额外技攻
               </button>
             </div>
+
+            <div class="row g-3 mb-2">
+              <div class="col-sm-6 col-xl-4">
+                <label class="form-label" for="standingSkillAttack">站街技攻</label>
+                <div class="input-group">
+                  <input
+                    id="standingSkillAttack"
+                    v-model.number="input.standingSkillAttack"
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    class="form-control"
+                    placeholder="例如 8000"
+                  />
+                  <span class="input-group-text">%</span>
+                </div>
+              </div>
+              <div class="col-sm-6 col-xl-4">
+                <label class="form-label" for="passiveSkillAttack">技能被动技攻</label>
+                <div class="input-group">
+                  <input
+                    id="passiveSkillAttack"
+                    v-model.number="input.passiveSkillAttack"
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    class="form-control"
+                    placeholder="例如 14"
+                  />
+                  <span class="input-group-text">%</span>
+                </div>
+                <div class="d-flex align-items-center gap-2 mt-1">
+                  <span class="small text-muted">快捷</span>
+                  <div class="btn-group btn-group-sm" role="group" aria-label="技能被动技攻快速选择">
+                    <button
+                      v-for="value in PASSIVE_SKILL_ATTACK_PRESETS"
+                      :key="value"
+                      type="button"
+                      class="btn"
+                      :class="input.passiveSkillAttack === value ? 'btn-primary' : 'btn-outline-primary'"
+                      @click="input.passiveSkillAttack = value"
+                    >
+                      {{ value }}%
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="col-sm-6 col-xl-4">
+                <label class="form-label" for="buffSkillAttack">技能buff技攻</label>
+                <div class="input-group">
+                  <input
+                    id="buffSkillAttack"
+                    v-model.number="input.buffSkillAttack"
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    class="form-control"
+                    placeholder="例如 12.5"
+                  />
+                  <span class="input-group-text">%</span>
+                </div>
+                <div class="d-flex align-items-center gap-2 mt-1">
+                  <span class="small text-muted">快捷</span>
+                  <div class="btn-group btn-group-sm" role="group" aria-label="技能buff技攻快速选择">
+                    <button
+                      v-for="value in BUFF_SKILL_ATTACK_PRESETS"
+                      :key="value"
+                      type="button"
+                      class="btn"
+                      :class="input.buffSkillAttack === value ? 'btn-primary' : 'btn-outline-primary'"
+                      @click="selectBuffSkillAttackPreset(value)"
+                    >
+                      {{ value }}%
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-check form-switch mb-2">
+              <input
+                id="buffSkillAttackActive"
+                v-model="input.buffSkillAttackActive"
+                class="form-check-input"
+                type="checkbox"
+              />
+              <label class="form-check-label small" for="buffSkillAttackActive">
+                计入技能buff技攻（进图主动释放后生效，站街不计算）
+              </label>
+            </div>
+            <p class="form-text mb-2">
+              站街技攻为面板总技攻，技能被动技攻会从站街技攻中折算基础装备技攻；额外技攻用于补充未包含在站街面板中的装备/触发类技攻，已包含在站街技攻中时不要重复填写。
+            </p>
+
             <div
               v-for="(entry, index) in input.skillAttackEntries"
               :key="entry.id"
               class="input-group input-group-sm mb-2"
             >
-              <span class="input-group-text" style="min-width: 4.5rem;">技攻 {{ index + 1 }}</span>
+              <span class="input-group-text" style="min-width: 5.5rem;">额外技攻 {{ index + 1 }}</span>
               <input
                 v-model.number="entry.value"
                 type="number"
                 min="0"
                 step="0.1"
                 class="form-control"
-                :aria-label="`技攻 ${index + 1}`"
+                :aria-label="`额外技攻 ${index + 1}`"
                 placeholder="例如 10"
               />
               <span class="input-group-text">%</span>
@@ -210,7 +304,12 @@
                 删除
               </button>
             </div>
-            <p class="form-text mb-4">多条技攻按 (1 + 技攻a) × (1 + 技攻b) × … 乘算，参考「面板与技攻计算器」的技攻算法。</p>
+            <p class="form-text mb-2">多条额外技攻按 (1 + 技攻a) × (1 + 技攻b) × … 乘算，参考「面板与技攻计算器」的技攻算法。</p>
+            <div v-if="result" class="rounded-3 border border-secondary-subtle bg-light p-2 mb-3 small text-muted">
+              技攻乘区 ×{{ formatFactor(result.skillAttackMultiplier) }} ｜
+              装备技攻 +{{ formatPercent(result.skillAttackBreakdown.equipmentSkillAttack) }} ｜
+              技能技攻 +{{ formatPercent(result.skillAttackBreakdown.effectiveSkillAttack) }}
+            </div>
 
             <p v-if="validationMessage" class="text-danger small mb-3">{{ validationMessage }}</p>
             <div class="d-grid">
@@ -254,7 +353,7 @@
                     <div class="mt-2">
                       <span class="badge bg-success fs-6">伤害提升 +{{ formatPercent(result.finalIncrease * 100) }}</span>
                     </div>
-                    <div class="small text-success-emphasis mt-2">各乘区相乘；属性乘区默认包含属性攻击的 {{ ELEMENT_ATTACK_BASE_DAMAGE_RATE }}% 基础伤害</div>
+                    <div class="small text-success-emphasis mt-2">各乘区相乘；属强乘区默认包含属性攻击的 {{ ELEMENT_ATTACK_BASE_DAMAGE_RATE }}% 基础伤害</div>
                   </div>
                   <div class="col-md-6">
                     <div class="small text-success-emphasis fw-semibold mb-1">{{ DAMAGE_SKILL_ATTACK_RATE }}% 物魔攻技能预期伤害</div>
@@ -306,7 +405,7 @@
                       <td class="text-end text-success">+{{ formatPercent((result.critMultiplier - 1) * 100) }}</td>
                     </tr>
                     <tr>
-                      <td><span class="badge bg-info-subtle text-info-emphasis">属性</span></td>
+                      <td><span class="badge bg-info-subtle text-info-emphasis">属强</span></td>
                       <td class="small text-muted">
                         属强 {{ formatNumber(valueOrZero(input.elementalStrength)) }} − 属抗 {{ formatNumber(valueOrZero(input.elementalResistance)) }} = 有效 {{ formatNumber(result.effectiveElementalStrength) }}
                       </td>
@@ -315,9 +414,7 @@
                     </tr>
                     <tr>
                       <td><span class="badge bg-secondary-subtle text-secondary-emphasis">技攻</span></td>
-                      <td class="small text-muted">
-                        {{ input.skillAttackEntries.length }} 条 ｜ 乘算合计 +{{ formatPercent((result.skillAttackMultiplier - 1) * 100) }}
-                      </td>
+                      <td class="small text-muted">{{ skillAttackDetail }}</td>
                       <td class="text-end fw-semibold">×{{ formatFactor(result.skillAttackMultiplier) }}</td>
                       <td class="text-end text-success">+{{ formatPercent((result.skillAttackMultiplier - 1) * 100) }}</td>
                     </tr>
@@ -404,7 +501,10 @@
                           黄字 {{ formatPercent(record.yellowDamage) }} ｜ 白字 {{ formatPercent(record.whiteDamage) }} ｜ 异常 {{ formatPercent(record.abnormalDamage) }} ｜ 暴击 {{ formatPercent(record.critRate) }} / +{{ formatPercent(record.critDamageBonus) }}
                         </div>
                         <div>
-                          属强 {{ formatNumber(record.elementalStrength) }} / 属抗 {{ formatNumber(record.elementalResistance) }} ｜ 属性白字 {{ formatPercent(record.elementalWhite) }} ｜ 技攻 {{ record.skillAttackEntries.length }} 条
+                          属强 {{ formatNumber(record.elementalStrength) }} / 属抗 {{ formatNumber(record.elementalResistance) }} ｜ 属性白字 {{ formatPercent(record.elementalWhite) }}
+                        </div>
+                        <div>
+                          技攻 站街 {{ formatPercent(record.standingSkillAttack) }} / 被动 {{ formatPercent(record.passiveSkillAttack) }} / buff {{ formatPercent(record.buffSkillAttack) }}{{ record.buffSkillAttackActive ? '（计入）' : '（未计入）' }} / 额外 {{ record.extraSkillAttackCount }} 条
                         </div>
                       </td>
                       <td class="text-center text-nowrap">
@@ -434,16 +534,19 @@
               <div class="col-md-6">
                 <ul class="list-unstyled small d-flex flex-column gap-2">
                   <li><strong>黄字乘区</strong> = 1 + 伤害 / 100</li>
-                  <li><strong>白字乘区</strong> = 1 + (附加伤害 + 属性白字 × 属性乘区) / 100</li>
+                  <li><strong>白字乘区</strong> = 1 + (附加伤害 + 属性白字 × 属强乘区) / 100</li>
                   <li><strong>异常伤害乘区</strong> = 1 + 异常伤害 / 100</li>
                   <li><strong>暴击乘区</strong> = 1 + 暴击率 / 100 × ({{ BASE_CRIT_DAMAGE_BONUS_RATE }}% + 暴击伤害提升) / 100</li>
-                  <li><strong>属性乘区</strong> = 1 + {{ ELEMENT_ATTACK_BASE_DAMAGE_RATE }}% + (属强 − 属抗) / {{ ELEMENT_STRENGTH_PER_100_PERCENT }}（默认按有属性攻击计算）</li>
+                  <li><strong>属强乘区</strong> = 1 + {{ ELEMENT_ATTACK_BASE_DAMAGE_RATE }}% + (属强 − 属抗) / {{ ELEMENT_STRENGTH_PER_100_PERCENT }}（默认按有属性攻击计算）</li>
                 </ul>
               </div>
               <div class="col-md-6">
                 <ul class="list-unstyled small d-flex flex-column gap-2">
-                  <li><strong>技攻乘区</strong> = (1 + 技攻1) × (1 + 技攻2) × …</li>
-                  <li><strong>最终倍率</strong> = 黄字乘区 × 白字乘区 × 异常伤害乘区 × 暴击乘区 × 属性乘区 × 技攻乘区</li>
+                  <li><strong>额外技攻</strong> = Π(1 + 额外技攻_i / 100) − 1</li>
+                  <li><strong>装备技攻</strong> = (1 + 站街技攻 / 100) ÷ (1 + 技能被动技攻 / 100) × (1 + 额外技攻) − 1</li>
+                  <li><strong>技能技攻</strong> = 1 + 技能被动技攻 / 100 + 技能buff技攻 / 100（勾选计入时）</li>
+                  <li><strong>技攻乘区</strong> = (1 + 装备技攻) × 技能技攻</li>
+                  <li><strong>最终倍率</strong> = 黄字乘区 × 白字乘区 × 异常伤害乘区 × 暴击乘区 × 属强乘区 × 技攻乘区</li>
                   <li><strong>技能预期伤害</strong> = 攻击力 × {{ DAMAGE_SKILL_ATTACK_RATE }}% × 最终倍率</li>
                   <li class="text-muted">以上百分比均按「%」填写，例如 20 表示 20%。</li>
                 </ul>
@@ -567,6 +670,7 @@ import {
   MAX_CRIT_RATE
 } from '../constants/damageData'
 import { calculateDamageDifferenceRate, calculateDamageMultiplier } from '../utils/damageCalculator'
+import { BUFF_SKILL_ATTACK_PRESETS, PASSIVE_SKILL_ATTACK_PRESETS } from '../constants/statData'
 import {
   MAX_SAVED_DAMAGE_RECORDS,
   addDamageRecord,
@@ -592,6 +696,10 @@ const createEmptyInput = () => ({
   elementalStrength: 0,
   elementalResistance: 0,
   elementalWhite: 0,
+  standingSkillAttack: 0,
+  passiveSkillAttack: 0,
+  buffSkillAttack: 0,
+  buffSkillAttackActive: false,
   skillAttackEntries: [createSkillAttackEntry(0)]
 })
 
@@ -621,7 +729,10 @@ const percentFields = [
   { key: 'critDamageBonus', label: '暴击伤害提升' },
   { key: 'elementalStrength', label: '属性强化' },
   { key: 'elementalResistance', label: '属性抗性' },
-  { key: 'elementalWhite', label: '属性白字' }
+  { key: 'elementalWhite', label: '属性白字' },
+  { key: 'standingSkillAttack', label: '站街技攻' },
+  { key: 'passiveSkillAttack', label: '技能被动技攻' },
+  { key: 'buffSkillAttack', label: '技能buff技攻' }
 ]
 
 // 仅在用户确实填了非法内容时给出红字提示；留空按 0 处理
@@ -644,6 +755,11 @@ const validationMessage = computed(() => {
   if (!isBlank(input.value.critRate) && isValidNumber(input.value.critRate) && input.value.critRate > MAX_CRIT_RATE) {
     return `暴击率不能超过 ${MAX_CRIT_RATE}%`
   }
+  const standingSkillAttack = valueOrZero(input.value.standingSkillAttack)
+  const passiveSkillAttack = valueOrZero(input.value.passiveSkillAttack)
+  if (passiveSkillAttack > 0 && standingSkillAttack <= passiveSkillAttack) {
+    return '站街技攻需大于技能被动技攻'
+  }
   for (let index = 0; index < input.value.skillAttackEntries.length; index++) {
     const value = input.value.skillAttackEntries[index].value
     if (!isBlank(value) && (!isValidNumber(value) || value < 0)) {
@@ -662,6 +778,10 @@ const multiplierInput = computed(() => ({
   elementalStrength: valueOrZero(input.value.elementalStrength),
   elementalResistance: valueOrZero(input.value.elementalResistance),
   elementalWhite: valueOrZero(input.value.elementalWhite),
+  standingSkillAttack: valueOrZero(input.value.standingSkillAttack),
+  passiveSkillAttack: valueOrZero(input.value.passiveSkillAttack),
+  buffSkillAttack: valueOrZero(input.value.buffSkillAttack),
+  buffSkillAttackActive: input.value.buffSkillAttackActive,
   skillAttackEntries: input.value.skillAttackEntries.map(entry => valueOrZero(entry.value))
 }))
 
@@ -696,6 +816,25 @@ const whiteDetail = computed(() => {
   return parts.length > 0 ? parts.join(' + ') : '未填写'
 })
 
+const skillAttackDetail = computed(() => {
+  if (!result.value) return ''
+  const parts = []
+  const standing = valueOrZero(input.value.standingSkillAttack)
+  const passive = valueOrZero(input.value.passiveSkillAttack)
+  if (standing > 0 || passive > 0) {
+    parts.push(`站街 ${formatPercent(standing)} / 被动 ${formatPercent(passive)}`)
+  }
+  const buff = valueOrZero(input.value.buffSkillAttack)
+  if (buff > 0) {
+    parts.push(`buff ${formatPercent(buff)}${input.value.buffSkillAttackActive ? '（计入）' : '（未计入）'}`)
+  }
+  const extraCount = input.value.skillAttackEntries.filter(entry => valueOrZero(entry.value) > 0).length
+  if (extraCount > 0) {
+    parts.push(`额外 ${extraCount} 条`)
+  }
+  return parts.length > 0 ? parts.join(' ｜ ') : '未填写'
+})
+
 const hasAnyInput = computed(() => {
   if (!isBlank(input.value.attack)) return true
   if (percentFields.some(({ key }) => !isBlank(input.value[key]) && input.value[key] !== 0)) return true
@@ -720,7 +859,8 @@ const savedRecordRows = computed(() => savedRecords.value.map(record => {
     ...record,
     result,
     expectedDamage: recordExpectedDamage,
-    comparisonRate: calculateDamageDifferenceRate(recordExpectedDamage, expectedDamage.value)
+    comparisonRate: calculateDamageDifferenceRate(recordExpectedDamage, expectedDamage.value),
+    extraSkillAttackCount: record.skillAttackEntries.filter(value => value > 0).length
   }
 }))
 
@@ -765,6 +905,12 @@ const addSkillAttackEntry = () => {
   input.value.skillAttackEntries.push(createSkillAttackEntry(0))
 }
 
+const selectBuffSkillAttackPreset = (value) => {
+  input.value.buffSkillAttack = value
+  // 选择 buff 档位即视为进图主动释放，避免填了数值却忘记勾选
+  input.value.buffSkillAttackActive = true
+}
+
 const removeSkillAttackEntry = (index) => {
   if (input.value.skillAttackEntries.length === 1) return
   input.value.skillAttackEntries.splice(index, 1)
@@ -782,6 +928,10 @@ const createRecord = () => ({
   elementalStrength: valueOrZero(input.value.elementalStrength),
   elementalResistance: valueOrZero(input.value.elementalResistance),
   elementalWhite: valueOrZero(input.value.elementalWhite),
+  standingSkillAttack: valueOrZero(input.value.standingSkillAttack),
+  passiveSkillAttack: valueOrZero(input.value.passiveSkillAttack),
+  buffSkillAttack: valueOrZero(input.value.buffSkillAttack),
+  buffSkillAttackActive: input.value.buffSkillAttackActive,
   skillAttackEntries: input.value.skillAttackEntries.map(entry => valueOrZero(entry.value))
 })
 
@@ -827,6 +977,10 @@ const applyRecord = (record) => {
     elementalStrength: record.elementalStrength,
     elementalResistance: record.elementalResistance,
     elementalWhite: record.elementalWhite,
+    standingSkillAttack: Number.isFinite(record.standingSkillAttack) ? record.standingSkillAttack : 0,
+    passiveSkillAttack: Number.isFinite(record.passiveSkillAttack) ? record.passiveSkillAttack : 0,
+    buffSkillAttack: Number.isFinite(record.buffSkillAttack) ? record.buffSkillAttack : 0,
+    buffSkillAttackActive: record.buffSkillAttackActive === true,
     skillAttackEntries: record.skillAttackEntries.length > 0
       ? record.skillAttackEntries.map(value => createSkillAttackEntry(value))
       : [createSkillAttackEntry(0)]

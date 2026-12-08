@@ -23,6 +23,9 @@ export const DRAGON_SCALE = {
 // 技能被动技攻的常用快速选择档位
 export const PASSIVE_SKILL_ATTACK_PRESETS = [14, 27];
 
+// 技能 buff 技攻的常用快速选择档位（站街不计算，进图主动释放后生效）
+export const BUFF_SKILL_ATTACK_PRESETS = [12.5, 13];
+
 // 贴膜技攻的三个快捷档位（可多选，按装备技攻乘算）
 export const FILM_SKILL_ATTACK_PRESETS = [2.5, 2.5, 5];
 

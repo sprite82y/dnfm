@@ -154,7 +154,7 @@
                   <h5 class="text-primary mb-2">伤害倍率计算器</h5>
                   <ul class="list-unstyled small text-muted d-flex flex-column gap-1">
                     <li>• 输入黄字、白字、异常伤害、暴击、属强与属抗、属性白字</li>
-                    <li>• 技攻支持多条记录并按乘算合并</li>
+                    <li>• 技攻支持站街、被动、buff 与多条额外技攻，带快速选择</li>
                     <li>• 汇总各乘区，实时计算最终伤害倍率</li>
                     <li>• 按 100% 物魔攻技能计算预期伤害，支持保存词条</li>
                   </ul>
