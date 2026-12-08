@@ -41,10 +41,10 @@
               <div class="card-body text-center py-5">
                 <div class="fs-1 mb-4">💥</div>
                 <h3 class="fs-4 fw-bold text-dark">伤害倍率计算器</h3>
-                <p class="text-muted mt-2">汇总黄字、白字、暴击、属强与技攻，计算技能最终倍率与预期伤害</p>
+                <p class="text-muted mt-2">结合站街面板与 75 级贴膜，计算进图面板、伤害倍率与预期伤害</p>
                 <div class="mt-4">
-                  <span class="badge bg-danger text-white">词条</span>
-                  <span class="badge bg-primary text-white">乘区</span>
+                  <span class="badge bg-danger text-white">面板</span>
+                  <span class="badge bg-primary text-white">贴膜</span>
                   <span class="badge bg-success text-white">伤害</span>
                 </div>
               </div>
@@ -153,9 +153,9 @@
                 <div class="col-md-6">
                   <h5 class="text-primary mb-2">伤害倍率计算器</h5>
                   <ul class="list-unstyled small text-muted d-flex flex-column gap-1">
-                    <li>• 输入黄字、白字、异常伤害、暴击、属强与属抗、属性白字</li>
-                    <li>• 技攻支持站街、被动、buff 与多条额外技攻，带快速选择</li>
-                    <li>• 汇总各乘区，实时计算最终伤害倍率</li>
+                    <li>• 输入站街面板与 75 级贴膜，自动计算进图物魔攻</li>
+                    <li>• 贴膜词条参与黄字、白字、异常、暴击、属强、技攻等伤害计算</li>
+                    <li>• 力智/物魔攻快速选择与贴膜选择合并为一个弹窗</li>
                     <li>• 按 100% 物魔攻技能计算预期伤害，支持保存词条</li>
                   </ul>
                 </div>

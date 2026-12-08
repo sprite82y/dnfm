@@ -2,7 +2,7 @@
   <PageLayout
     title="伤害倍率计算器"
     icon="💥"
-    subtitle="汇总黄字、白字、暴击、属强与技攻，计算技能最终倍率与预期伤害"
+    subtitle="汇总站街面板、75级贴膜与各类伤害词条，计算进图面板、最终倍率与预期伤害"
   >
     <div class="row g-4">
       <div class="col-lg-5">
@@ -24,8 +24,90 @@
             </div>
           </div>
           <div class="card-body">
-            <div class="mb-4">
-              <label class="form-label" for="attack">攻击力（站街物魔攻）</label>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+              <h6 class="text-uppercase text-muted small fw-bold mb-0">站街面板</h6>
+              <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-outline-primary" @click="showFilmQuickSelect = true">
+                  ⚡ 快速选择（力智 / 物魔攻 / 贴膜）
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @click="openAttackImport">
+                  从面板导入
+                </button>
+              </div>
+            </div>
+            <div class="row g-3 mb-2">
+              <div class="col-sm-6">
+                <label class="form-label" for="panelInt">站街力智</label>
+                <input
+                  id="panelInt"
+                  v-model.number="input.panelInt"
+                  type="number"
+                  min="1"
+                  step="0.01"
+                  class="form-control"
+                  placeholder="例如 5000"
+                />
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label" for="panelAtk">站街物魔攻</label>
+                <input
+                  id="panelAtk"
+                  v-model.number="input.panelAtk"
+                  type="number"
+                  min="1"
+                  step="0.01"
+                  class="form-control"
+                  placeholder="例如 3000"
+                />
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label" for="intPercent">力智总百分比加成</label>
+                <div class="input-group">
+                  <input
+                    id="intPercent"
+                    v-model.number="input.intPercent"
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    class="form-control"
+                    placeholder="例如 30"
+                  />
+                  <span class="input-group-text">%</span>
+                </div>
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label" for="atkPercent">物魔攻总百分比加成</label>
+                <div class="input-group">
+                  <input
+                    id="atkPercent"
+                    v-model.number="input.atkPercent"
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    class="form-control"
+                    placeholder="例如 20"
+                  />
+                  <span class="input-group-text">%</span>
+                </div>
+              </div>
+            </div>
+            <p v-if="panelValidationMessage" class="text-danger small mb-2">{{ panelValidationMessage }}</p>
+            <div class="rounded-3 border border-secondary-subtle bg-light p-2 mb-4 small text-muted">
+              <div v-if="panelResult">
+                进图物魔攻：<strong class="text-success">{{ formatNumber(panelResult.newPanelAtk) }}</strong>
+                <span class="ms-1">（较站街 {{ formatSignedPercent(panelResult.panelAtkChangeRate * 100) }}）</span>
+              </div>
+              <div v-if="panelResult" class="mt-1">
+                进图力智：<strong class="text-success">{{ formatNumber(panelResult.newPanelInt) }}</strong>
+                <span class="ms-1">（较站街 {{ formatSignedPercent(panelIntChangeRate * 100) }}）</span>
+              </div>
+              <div v-else>填写完整站街面板后，自动计算含贴膜的进图物魔攻与进图力智。</div>
+              <div class="mt-1">已选贴膜：<strong>{{ filmStats.selectedSlotCount }}/{{ FILM_SLOTS.length }}</strong> 处<span>（{{ filmSummaryText }}）</span></div>
+              <div class="mt-1 text-muted">贴膜固定属性已包含在站街面板中，本页只叠加词条1/词条2；CD类、特定技能强化和刷新暂不支持计算。</div>
+            </div>
+
+            <div v-if="!panelResult" class="mb-4">
+              <label class="form-label" for="attack">攻击力（未填写站街面板时手动使用）</label>
               <div class="input-group">
                 <input
                   id="attack"
@@ -36,11 +118,8 @@
                   class="form-control"
                   placeholder="例如 3000"
                 />
-                <button type="button" class="btn btn-outline-primary" @click="openAttackImport">
-                  从面板导入
-                </button>
               </div>
-              <div class="form-text">技能按 {{ DAMAGE_SKILL_ATTACK_RATE }}% × 物魔攻倍率计算；可从「面板与技攻计算器」的保存记录导入站街物魔攻。</div>
+              <div class="form-text">技能按 {{ DAMAGE_SKILL_ATTACK_RATE }}% × 物魔攻倍率计算；也可从「面板与技攻计算器」的保存记录导入站街物魔攻。</div>
               <div v-if="attackImportFeedback" class="small text-success mt-1">{{ attackImportFeedback }}</div>
             </div>
 
@@ -160,7 +239,7 @@
                 />
               </div>
               <div class="col-sm-6">
-                <label class="form-label" for="elementalWhite">属性白字</label>
+                <label class="form-label" for="elementalWhite">属性白字（属性伤害）</label>
                 <div class="input-group">
                   <input
                     id="elementalWhite"
@@ -176,7 +255,7 @@
               </div>
             </div>
             <p class="form-text mb-4">
-              有效属强 = 属强 - 属抗；属强乘区 = 1 + {{ ELEMENT_ATTACK_BASE_DAMAGE_RATE }}% + 有效属强 / {{ ELEMENT_STRENGTH_PER_100_PERCENT }}（默认按有属性攻击计算）。属性白字按团武属强算法：实际值 = 属性白字 × 属强乘区，计入白字总和。
+              有效属强 = 属强 - 属抗；属强乘区 = 1 + {{ ELEMENT_ATTACK_BASE_DAMAGE_RATE }}% + 有效属强 / {{ ELEMENT_STRENGTH_PER_100_PERCENT }}（默认按有属性攻击计算）。属性白字即属性伤害，按团武属强算法：实际值 = 属性白字 × 属强乘区，计入白字乘区。
             </p>
 
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
@@ -360,8 +439,8 @@
                     <div class="fs-2 fw-bold text-success">{{ expectedDamage === null ? '—' : formatNumber(expectedDamage) }}</div>
                     <div class="small text-muted mt-1">
                       {{ expectedDamage === null
-                        ? '填写攻击力后自动计算'
-                        : `攻击力 ${formatNumber(input.attack)} × ${DAMAGE_SKILL_ATTACK_RATE}% × ${formatMultiplier(result.finalMultiplier)}` }}
+                        ? '填写站街面板或攻击力后自动计算'
+                        : `${panelResult ? '进图物魔攻' : '攻击力'} ${formatNumber(effectiveAttack)} × ${DAMAGE_SKILL_ATTACK_RATE}% × ${formatMultiplier(result.finalMultiplier)}` }}
                     </div>
                   </div>
                 </div>
@@ -380,7 +459,7 @@
                   <tbody>
                     <tr>
                       <td><span class="badge bg-danger-subtle text-danger-emphasis">黄字</span></td>
-                      <td class="small text-muted">伤害 +{{ formatPercent(valueOrZero(input.yellowDamage)) }}</td>
+                      <td class="small text-muted">伤害 +{{ formatPercent(totalYellowDamage) }}</td>
                       <td class="text-end fw-semibold">×{{ formatFactor(result.yellowMultiplier) }}</td>
                       <td class="text-end text-success">+{{ formatPercent((result.yellowMultiplier - 1) * 100) }}</td>
                     </tr>
@@ -392,14 +471,14 @@
                     </tr>
                     <tr>
                       <td><span class="badge bg-dark-subtle text-dark-emphasis">异常</span></td>
-                      <td class="small text-muted">异常伤害 +{{ formatPercent(valueOrZero(input.abnormalDamage)) }}</td>
+                      <td class="small text-muted">异常伤害 +{{ formatPercent(totalAbnormalDamage) }}</td>
                       <td class="text-end fw-semibold">×{{ formatFactor(result.abnormalMultiplier) }}</td>
                       <td class="text-end text-success">+{{ formatPercent((result.abnormalMultiplier - 1) * 100) }}</td>
                     </tr>
                     <tr>
                       <td><span class="badge bg-primary-subtle text-primary-emphasis">暴击</span></td>
                       <td class="small text-muted">
-                        暴击率 {{ formatPercent(valueOrZero(input.critRate)) }} ｜ 暴伤 +{{ formatPercent(result.totalCritDamage) }}
+                        暴击率 {{ formatPercent(totalCritRate) }} ｜ 暴伤 +{{ formatPercent(result.totalCritDamage) }}
                       </td>
                       <td class="text-end fw-semibold">×{{ formatFactor(result.critMultiplier) }}</td>
                       <td class="text-end text-success">+{{ formatPercent((result.critMultiplier - 1) * 100) }}</td>
@@ -407,7 +486,7 @@
                     <tr>
                       <td><span class="badge bg-info-subtle text-info-emphasis">属强</span></td>
                       <td class="small text-muted">
-                        属强 {{ formatNumber(valueOrZero(input.elementalStrength)) }} − 属抗 {{ formatNumber(valueOrZero(input.elementalResistance)) }} = 有效 {{ formatNumber(result.effectiveElementalStrength) }}
+                        属强 {{ formatNumber(totalElementalStrength) }} − 属抗 {{ formatNumber(valueOrZero(input.elementalResistance)) }} = 有效 {{ formatNumber(result.effectiveElementalStrength) }}
                       </td>
                       <td class="text-end fw-semibold">×{{ formatFactor(result.elementMultiplier) }}</td>
                       <td class="text-end text-success">+{{ formatPercent((result.elementMultiplier - 1) * 100) }}</td>
@@ -425,7 +504,7 @@
               <div class="rounded-3 border border-secondary-subtle bg-light p-3 mt-4 small text-muted">
                 <div class="d-flex flex-wrap gap-3">
                   <span>基础技能伤害：<strong class="text-dark">{{ skillDamage === null ? '—' : formatNumber(skillDamage) }}</strong></span>
-                  <span>计算方式：攻击力 × {{ DAMAGE_SKILL_ATTACK_RATE }}% × 最终倍率</span>
+                  <span>计算方式：{{ panelResult ? '进图物魔攻' : '攻击力' }} × {{ DAMAGE_SKILL_ATTACK_RATE }}% × 最终倍率</span>
                 </div>
               </div>
             </template>
@@ -469,7 +548,7 @@
                   <thead class="table-light">
                     <tr>
                       <th scope="col" class="text-nowrap">保存时间</th>
-                      <th scope="col" class="text-end text-nowrap">攻击力</th>
+                      <th scope="col" class="text-end text-nowrap">进图物魔攻</th>
                       <th scope="col" class="text-end text-nowrap">最终倍率</th>
                       <th scope="col" class="text-end text-nowrap">对比当前预期伤害</th>
                       <th scope="col">词条概要</th>
@@ -479,7 +558,7 @@
                   <tbody>
                     <tr v-for="record in savedRecordRows" :key="record.id">
                       <td class="text-nowrap small">{{ formatDateTime(record.savedAt) }}</td>
-                      <td class="text-end">{{ record.attack === null ? '—' : formatNumber(record.attack) }}</td>
+                      <td class="text-end">{{ record.attackValue === null ? '—' : formatNumber(record.attackValue) }}</td>
                       <td class="text-end fw-semibold text-success">×{{ formatMultiplier(record.result.finalMultiplier) }}</td>
                       <td class="text-end text-nowrap">
                         <span
@@ -498,13 +577,13 @@
                       </td>
                       <td class="small text-muted">
                         <div>
-                          黄字 {{ formatPercent(record.yellowDamage) }} ｜ 白字 {{ formatPercent(record.whiteDamage) }} ｜ 异常 {{ formatPercent(record.abnormalDamage) }} ｜ 暴击 {{ formatPercent(record.critRate) }} / +{{ formatPercent(record.critDamageBonus) }}
+                          黄字 {{ formatPercent(record.totals.yellowDamage) }} ｜ 白字 {{ formatPercent(record.totals.whiteDamage) }} ｜ 异常 {{ formatPercent(record.totals.abnormalDamage) }} ｜ 暴击 {{ formatPercent(record.totals.critRate) }} / +{{ formatPercent(record.totals.critDamageBonus) }}
                         </div>
                         <div>
-                          属强 {{ formatNumber(record.elementalStrength) }} / 属抗 {{ formatNumber(record.elementalResistance) }} ｜ 属性白字 {{ formatPercent(record.elementalWhite) }}
+                          属强 {{ formatNumber(record.totals.elementalStrength) }} / 属抗 {{ formatNumber(record.elementalResistance) }} ｜ 属性白字 {{ formatPercent(record.totals.elementalWhite) }}
                         </div>
                         <div>
-                          技攻 站街 {{ formatPercent(record.standingSkillAttack) }} / 被动 {{ formatPercent(record.passiveSkillAttack) }} / buff {{ formatPercent(record.buffSkillAttack) }}{{ record.buffSkillAttackActive ? '（计入）' : '（未计入）' }} / 额外 {{ record.extraSkillAttackCount }} 条
+                          技攻 站街 {{ formatPercent(record.standingSkillAttack) }} / 被动 {{ formatPercent(record.passiveSkillAttack) }} / buff {{ formatPercent(record.buffSkillAttack) }}{{ record.buffSkillAttackActive ? '（计入）' : '（未计入）' }} / 额外 {{ record.extraSkillAttackCount }} 条 ｜ 贴膜 {{ record.filmCount }} 处（黄字/白字/异常/暴击/属强已含贴膜加成）
                         </div>
                       </td>
                       <td class="text-center text-nowrap">
@@ -547,10 +626,15 @@
                   <li><strong>技能技攻</strong> = 1 + 技能被动技攻 / 100 + 技能buff技攻 / 100（勾选计入时）</li>
                   <li><strong>技攻乘区</strong> = (1 + 装备技攻) × 技能技攻</li>
                   <li><strong>最终倍率</strong> = 黄字乘区 × 白字乘区 × 异常伤害乘区 × 暴击乘区 × 属强乘区 × 技攻乘区</li>
-                  <li><strong>技能预期伤害</strong> = 攻击力 × {{ DAMAGE_SKILL_ATTACK_RATE }}% × 最终倍率</li>
-                  <li class="text-muted">以上百分比均按「%」填写，例如 20 表示 20%。</li>
+                  <li><strong>技能预期伤害</strong> = {{ panelResult ? '进图物魔攻' : '攻击力' }} × {{ DAMAGE_SKILL_ATTACK_RATE }}% × 最终倍率</li>
+                  <li class="text-muted">以上百分比均按「%」填写，例如 20 表示 20%。贴膜固定属性已包含在站街面板中，只计入词条1/词条2的进图属性。</li>
                 </ul>
               </div>
+            </div>
+            <div class="border-top mt-3 pt-3 small text-muted">
+              <div><strong>进图力智</strong> = (基础力智 + 贴膜固定力智) × (1 + 力智% / 100 + 贴膜力智% / 100)</div>
+              <div><strong>进图物魔攻</strong> = (进图力智 ÷ 250) × (基础物魔攻 + 贴膜固定物魔攻) × (1 + 物魔攻% / 100 + 贴膜物魔攻% / 100)</div>
+              <div class="mt-1">贴膜暴击值按 {{ CRIT_VALUE_PER_CRIT_RATE }} 换算暴击率；CD类、特定技能强化和刷新暂不支持计算。</div>
             </div>
           </div>
         </div>
@@ -570,7 +654,7 @@
           <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
               <div class="modal-header bg-primary-subtle">
-                <h5 id="attackImportTitle" class="modal-title fw-bold">从面板与技攻计算器导入攻击力</h5>
+                <h5 id="attackImportTitle" class="modal-title fw-bold">从面板与技攻计算器导入站街面板</h5>
                 <button type="button" class="btn-close" aria-label="关闭" @click="closeAttackImport"></button>
               </div>
               <div class="modal-body">
@@ -582,7 +666,7 @@
                   </router-link>
                 </div>
                 <div v-else class="table-responsive">
-                  <p class="small text-muted mb-3">导入记录中的「站街物魔攻」作为攻击力。</p>
+                  <p class="small text-muted mb-3">导入记录中的站街力智、站街物魔攻、力智加成和物魔攻加成，用于计算含贴膜的进图面板。</p>
                   <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
                       <tr>
@@ -641,7 +725,7 @@
                 </p>
                 <div v-if="oldestSavedRecord" class="rounded-3 border bg-light p-3 small">
                   <div class="fw-semibold mb-1">{{ formatDateTime(oldestSavedRecord.savedAt) }}</div>
-                  <div>攻击力 {{ oldestSavedRecord.attack === null ? '未填写' : formatNumber(oldestSavedRecord.attack) }}</div>
+                  <div>进图物魔攻 {{ getRecordAttack(oldestSavedRecord) === null ? '未填写' : formatNumber(getRecordAttack(oldestSavedRecord)) }}</div>
                   <div>最终倍率 ×{{ formatMultiplier(getRecordResult(oldestSavedRecord).finalMultiplier) }}</div>
                 </div>
                 <p class="mb-0 mt-3 text-muted small">点击「确认保存」后才会执行删除并保存新记录。</p>
@@ -655,6 +739,15 @@
         </div>
         <div class="modal-backdrop fade show"></div>
       </div>
+
+      <FilmQuickSelectModal
+        v-model:open="showFilmQuickSelect"
+        :int-percent="valueOrZero(input.intPercent)"
+        :atk-percent="valueOrZero(input.atkPercent)"
+        :film-selections="filmSelections"
+        :quick-state="quickSelectState"
+        @apply="applyFilmQuickSelect"
+      />
     </template>
   </PageLayout>
 </template>
@@ -662,6 +755,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import PageLayout from '../components/PageLayout.vue'
+import FilmQuickSelectModal from '../components/FilmQuickSelectModal.vue'
 import {
   BASE_CRIT_DAMAGE_BONUS_RATE,
   DAMAGE_SKILL_ATTACK_RATE,
@@ -669,7 +763,9 @@ import {
   ELEMENT_STRENGTH_PER_100_PERCENT,
   MAX_CRIT_RATE
 } from '../constants/damageData'
+import { CRIT_VALUE_PER_CRIT_RATE, FILM_SLOTS } from '../constants/filmData'
 import { calculateDamageDifferenceRate, calculateDamageMultiplier } from '../utils/damageCalculator'
+import { aggregateFilmStats, calculateFilmPanel, createFilmSelections, normalizeFilmSelections } from '../utils/filmCalculator'
 import { BUFF_SKILL_ATTACK_PRESETS, PASSIVE_SKILL_ATTACK_PRESETS } from '../constants/statData'
 import {
   MAX_SAVED_DAMAGE_RECORDS,
@@ -688,6 +784,10 @@ const createSkillAttackEntry = (value = 0) => ({
 
 const createEmptyInput = () => ({
   attack: null,
+  panelInt: null,
+  panelAtk: null,
+  intPercent: 0,
+  atkPercent: 0,
   yellowDamage: 0,
   whiteDamage: 0,
   abnormalDamage: 0,
@@ -704,6 +804,11 @@ const createEmptyInput = () => ({
 })
 
 const input = ref(createEmptyInput())
+const filmSelections = ref(createFilmSelections(false))
+const filmStats = computed(() => aggregateFilmStats(filmSelections.value))
+const showFilmQuickSelect = ref(false)
+// 快速选择里力智/物魔攻百分比的勾选状态：随保存记录一起保存，导入时恢复
+const quickSelectState = ref(null)
 const savedRecords = ref(loadDamageRecords())
 const savedRecordsExpanded = ref(false)
 const savedRecordsSection = ref(null)
@@ -769,32 +874,86 @@ const validationMessage = computed(() => {
   return ''
 })
 
-const multiplierInput = computed(() => ({
-  yellowDamage: valueOrZero(input.value.yellowDamage),
-  whiteDamage: valueOrZero(input.value.whiteDamage),
-  abnormalDamage: valueOrZero(input.value.abnormalDamage),
-  critRate: valueOrZero(input.value.critRate),
-  critDamageBonus: valueOrZero(input.value.critDamageBonus),
-  elementalStrength: valueOrZero(input.value.elementalStrength),
-  elementalResistance: valueOrZero(input.value.elementalResistance),
-  elementalWhite: valueOrZero(input.value.elementalWhite),
-  standingSkillAttack: valueOrZero(input.value.standingSkillAttack),
-  passiveSkillAttack: valueOrZero(input.value.passiveSkillAttack),
-  buffSkillAttack: valueOrZero(input.value.buffSkillAttack),
-  buffSkillAttackActive: input.value.buffSkillAttackActive,
-  skillAttackEntries: input.value.skillAttackEntries.map(entry => valueOrZero(entry.value))
-}))
+const buildMultiplierInputFromValues = (values, stats) => ({
+  yellowDamage: valueOrZero(values.yellowDamage) + stats.damageBonus,
+  whiteDamage: valueOrZero(values.whiteDamage) + stats.additionalDamage,
+  abnormalDamage: valueOrZero(values.abnormalDamage) + stats.abnormalDamage,
+  critRate: Math.min(MAX_CRIT_RATE, valueOrZero(values.critRate) + stats.critRateIncrease),
+  critDamageBonus: valueOrZero(values.critDamageBonus) + stats.critDamageBonus,
+  elementalStrength: valueOrZero(values.elementalStrength) + stats.elementalStrength,
+  elementalResistance: valueOrZero(values.elementalResistance),
+  elementalWhite: valueOrZero(values.elementalWhite) + stats.elementalWhite,
+  standingSkillAttack: valueOrZero(values.standingSkillAttack),
+  passiveSkillAttack: valueOrZero(values.passiveSkillAttack),
+  buffSkillAttack: valueOrZero(values.buffSkillAttack),
+  buffSkillAttackActive: values.buffSkillAttackActive === true,
+  skillAttackEntries: [
+    ...(values.skillAttackEntries || []).map(entry => valueOrZero(entry.value ?? entry)),
+    ...(stats.skillAttack > 0 ? [stats.skillAttack] : [])
+  ]
+})
+
+const multiplierInput = computed(() => buildMultiplierInputFromValues(input.value, filmStats.value))
+
+// 站街面板：4 项都有效时按贴膜词条计算进图面板
+const panelInputComplete = computed(() => {
+  return isValidNumber(input.value.panelInt) && input.value.panelInt > 0 &&
+    isValidNumber(input.value.panelAtk) && input.value.panelAtk > 0 &&
+    isValidNumber(input.value.intPercent) && input.value.intPercent >= 0 &&
+    isValidNumber(input.value.atkPercent) && input.value.atkPercent >= 0
+})
+
+const panelValidationMessage = computed(() => {
+  const fields = [
+    { key: 'panelInt', label: '站街力智', positive: true },
+    { key: 'panelAtk', label: '站街物魔攻', positive: true },
+    { key: 'intPercent', label: '力智百分比', positive: false },
+    { key: 'atkPercent', label: '物魔攻百分比', positive: false }
+  ]
+  for (const { key, label, positive } of fields) {
+    const value = input.value[key]
+    if (isBlank(value)) continue
+    if (!isValidNumber(value)) return `${label}需为数字`
+    if (positive && value <= 0) return `${label}需为大于 0 的数字`
+    if (!positive && value < 0) return `${label}需为不小于 0 的数字`
+  }
+  return ''
+})
+
+const panelResult = computed(() => {
+  if (!panelInputComplete.value || panelValidationMessage.value) return null
+  return calculateFilmPanel({
+    panelInt: input.value.panelInt,
+    panelAtk: input.value.panelAtk,
+    intPercent: input.value.intPercent,
+    atkPercent: input.value.atkPercent,
+    filmStats: filmStats.value
+  })
+})
 
 const result = computed(() => {
   if (validationMessage.value) return null
   return calculateDamageMultiplier(multiplierInput.value)
 })
 
+// 进图力智相对站街力智的变化率
+const panelIntChangeRate = computed(() => {
+  const panel = panelResult.value
+  const standingInt = valueOrZero(input.value.panelInt)
+  if (!panel || standingInt <= 0) return 0
+  return (panel.newPanelInt - standingInt) / standingInt
+})
+
 const hasValidAttack = computed(() => isValidNumber(input.value.attack) && input.value.attack > 0)
 
+const effectiveAttack = computed(() => {
+  if (panelResult.value) return panelResult.value.newPanelAtk
+  return hasValidAttack.value ? input.value.attack : null
+})
+
 const skillDamage = computed(() => {
-  if (!hasValidAttack.value) return null
-  return (input.value.attack * DAMAGE_SKILL_ATTACK_RATE) / 100
+  if (effectiveAttack.value === null) return null
+  return (effectiveAttack.value * DAMAGE_SKILL_ATTACK_RATE) / 100
 })
 
 const expectedDamage = computed(() => {
@@ -802,15 +961,44 @@ const expectedDamage = computed(() => {
   return skillDamage.value * result.value.finalMultiplier
 })
 
+const totalYellowDamage = computed(() => valueOrZero(input.value.yellowDamage) + filmStats.value.damageBonus)
+const totalWhiteDamage = computed(() => valueOrZero(input.value.whiteDamage) + filmStats.value.additionalDamage)
+const totalAbnormalDamage = computed(() => valueOrZero(input.value.abnormalDamage) + filmStats.value.abnormalDamage)
+const totalCritRate = computed(() => Math.min(MAX_CRIT_RATE, valueOrZero(input.value.critRate) + filmStats.value.critRateIncrease))
+const totalCritDamageBonus = computed(() => valueOrZero(input.value.critDamageBonus) + filmStats.value.critDamageBonus)
+const totalElementalStrength = computed(() => valueOrZero(input.value.elementalStrength) + filmStats.value.elementalStrength)
+const totalElementalWhite = computed(() => valueOrZero(input.value.elementalWhite) + filmStats.value.elementalWhite)
+
+const filmSummaryText = computed(() => {
+  const stats = filmStats.value
+  if (stats.selectedSlotCount === 0) return '未选择贴膜'
+  const parts = []
+  if (stats.flatInt > 0 || stats.intPercent > 0) {
+    parts.push(`力智${stats.flatInt > 0 ? ` +${formatNumber(stats.flatInt)}` : ''}${stats.intPercent > 0 ? `${stats.flatInt > 0 ? ' / ' : ''}+${formatPercent(stats.intPercent)}` : ''}`)
+  }
+  if (stats.flatAtk > 0 || stats.atkPercent > 0) {
+    parts.push(`物魔攻${stats.flatAtk > 0 ? ` +${formatNumber(stats.flatAtk)}` : ''}${stats.atkPercent > 0 ? `${stats.flatAtk > 0 ? ' / ' : ''}+${formatPercent(stats.atkPercent)}` : ''}`)
+  }
+  if (stats.elementalStrength > 0) parts.push(`属强 +${formatNumber(stats.elementalStrength)}`)
+  if (stats.damageBonus > 0) parts.push(`黄字 +${formatPercent(stats.damageBonus)}`)
+  if (stats.additionalDamage > 0) parts.push(`白字 +${formatPercent(stats.additionalDamage)}`)
+  if (stats.abnormalDamage > 0) parts.push(`异常 +${formatPercent(stats.abnormalDamage)}`)
+  if (stats.critValue > 0) parts.push(`暴击值 +${formatNumber(stats.critValue)}（≈+${formatPercent(stats.critRateIncrease)}）`)
+  if (stats.critDamageBonus > 0) parts.push(`暴伤 +${formatPercent(stats.critDamageBonus)}`)
+  if (stats.skillAttack > 0) parts.push(`技攻 +${formatPercent(stats.skillAttack)}`)
+  if (stats.elementalWhite > 0) parts.push(`属性白字 +${formatPercent(stats.elementalWhite)}`)
+  return parts.join(' ｜ ')
+})
+
 const whiteDetail = computed(() => {
   if (!result.value) return ''
   const parts = []
-  if (valueOrZero(input.value.whiteDamage) > 0) {
-    parts.push(`白字 ${formatPercent(valueOrZero(input.value.whiteDamage))}`)
+  if (totalWhiteDamage.value > 0) {
+    parts.push(`白字 ${formatPercent(totalWhiteDamage.value)}`)
   }
-  if (valueOrZero(input.value.elementalWhite) > 0) {
+  if (totalElementalWhite.value > 0) {
     parts.push(
-      `属性白字 ${formatPercent(valueOrZero(input.value.elementalWhite))} × ${formatFactor(result.value.elementMultiplier)} = ${formatPercent(result.value.elementalWhiteDamage)}`
+      `属性白字 ${formatPercent(totalElementalWhite.value)} × ${formatFactor(result.value.elementMultiplier)} = ${formatPercent(result.value.elementalWhiteDamage)}`
     )
   }
   return parts.length > 0 ? parts.join(' + ') : '未填写'
@@ -832,12 +1020,17 @@ const skillAttackDetail = computed(() => {
   if (extraCount > 0) {
     parts.push(`额外 ${extraCount} 条`)
   }
+  if (filmStats.value.skillAttack > 0) {
+    parts.push(`贴膜技攻 ${formatPercent(filmStats.value.skillAttack)}`)
+  }
   return parts.length > 0 ? parts.join(' ｜ ') : '未填写'
 })
 
 const hasAnyInput = computed(() => {
   if (!isBlank(input.value.attack)) return true
+  if ([input.value.panelInt, input.value.panelAtk].some(value => !isBlank(value))) return true
   if (percentFields.some(({ key }) => !isBlank(input.value[key]) && input.value[key] !== 0)) return true
+  if (filmStats.value.selectedSlotCount > 0) return true
   return input.value.skillAttackEntries.some(entry => !isBlank(entry.value) && entry.value !== 0)
 })
 
@@ -845,22 +1038,54 @@ const canSave = computed(() => Boolean(result.value) && hasAnyInput.value)
 
 const oldestSavedRecord = computed(() => savedRecords.value[savedRecords.value.length - 1] || null)
 
-const getRecordResult = (record) => calculateDamageMultiplier(record)
+const getRecordFilmStats = (record) => aggregateFilmStats(record.filmSelections || {})
+
+const getRecordPanel = (record) => {
+  if (!isValidNumber(record.panelInt) || record.panelInt <= 0 ||
+    !isValidNumber(record.panelAtk) || record.panelAtk <= 0 ||
+    !isValidNumber(record.intPercent) || record.intPercent < 0 ||
+    !isValidNumber(record.atkPercent) || record.atkPercent < 0) {
+    return null
+  }
+  return calculateFilmPanel({
+    panelInt: record.panelInt,
+    panelAtk: record.panelAtk,
+    intPercent: record.intPercent,
+    atkPercent: record.atkPercent,
+    filmStats: getRecordFilmStats(record)
+  })
+}
+
+const getRecordResult = (record) => {
+  return calculateDamageMultiplier(buildMultiplierInputFromValues(record, getRecordFilmStats(record)))
+}
+
+const getRecordAttack = (record) => {
+  const panel = getRecordPanel(record)
+  if (panel) return panel.newPanelAtk
+  return isValidNumber(record.attack) && record.attack > 0 ? record.attack : null
+}
 
 const getRecordExpectedDamage = (record, result) => {
-  if (!isValidNumber(record.attack) || record.attack <= 0) return null
-  return (record.attack * DAMAGE_SKILL_ATTACK_RATE) / 100 * result.finalMultiplier
+  const attack = getRecordAttack(record)
+  if (attack === null) return null
+  return (attack * DAMAGE_SKILL_ATTACK_RATE) / 100 * result.finalMultiplier
 }
 
 const savedRecordRows = computed(() => savedRecords.value.map(record => {
+  const filmStats = getRecordFilmStats(record)
   const result = getRecordResult(record)
   const recordExpectedDamage = getRecordExpectedDamage(record, result)
   return {
     ...record,
     result,
+    // 词条概要展示实际参与计算的数值（已叠加贴膜词条）
+    totals: buildMultiplierInputFromValues(record, filmStats),
+    attackValue: getRecordAttack(record),
     expectedDamage: recordExpectedDamage,
     comparisonRate: calculateDamageDifferenceRate(recordExpectedDamage, expectedDamage.value),
-    extraSkillAttackCount: record.skillAttackEntries.filter(value => value > 0).length
+    extraSkillAttackCount: record.skillAttackEntries.filter(value => value > 0).length,
+    filmCount: filmStats.selectedSlotCount
   }
 }))
 
@@ -920,6 +1145,10 @@ const createRecord = () => ({
   id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
   savedAt: Date.now(),
   attack: isBlank(input.value.attack) ? null : input.value.attack,
+  panelInt: isBlank(input.value.panelInt) ? null : input.value.panelInt,
+  panelAtk: isBlank(input.value.panelAtk) ? null : input.value.panelAtk,
+  intPercent: valueOrZero(input.value.intPercent),
+  atkPercent: valueOrZero(input.value.atkPercent),
   yellowDamage: valueOrZero(input.value.yellowDamage),
   whiteDamage: valueOrZero(input.value.whiteDamage),
   abnormalDamage: valueOrZero(input.value.abnormalDamage),
@@ -932,7 +1161,9 @@ const createRecord = () => ({
   passiveSkillAttack: valueOrZero(input.value.passiveSkillAttack),
   buffSkillAttack: valueOrZero(input.value.buffSkillAttack),
   buffSkillAttackActive: input.value.buffSkillAttackActive,
-  skillAttackEntries: input.value.skillAttackEntries.map(entry => valueOrZero(entry.value))
+  skillAttackEntries: input.value.skillAttackEntries.map(entry => valueOrZero(entry.value)),
+  filmSelections: JSON.parse(JSON.stringify(filmSelections.value)),
+  quickSelectState: quickSelectState.value ? JSON.parse(JSON.stringify(quickSelectState.value)) : null
 })
 
 const commitRecord = (record) => {
@@ -942,6 +1173,14 @@ const commitRecord = (record) => {
   saveFeedback.value = replacingOldest
     ? `已保存，并删除 1 条最早记录（${savedRecords.value.length}/${MAX_SAVED_DAMAGE_RECORDS}）`
     : `已保存（${savedRecords.value.length}/${MAX_SAVED_DAMAGE_RECORDS}）`
+}
+
+const applyFilmQuickSelect = (payload) => {
+  if (!payload) return
+  input.value.intPercent = payload.intPercent
+  input.value.atkPercent = payload.atkPercent
+  filmSelections.value = normalizeFilmSelections(payload.filmSelections)
+  quickSelectState.value = payload.quickState || null
 }
 
 const requestSave = () => {
@@ -969,6 +1208,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleSaveShortcut))
 const applyRecord = (record) => {
   input.value = {
     attack: record.attack,
+    panelInt: Number.isFinite(record.panelInt) ? record.panelInt : null,
+    panelAtk: Number.isFinite(record.panelAtk) ? record.panelAtk : null,
+    intPercent: Number.isFinite(record.intPercent) ? record.intPercent : 0,
+    atkPercent: Number.isFinite(record.atkPercent) ? record.atkPercent : 0,
     yellowDamage: record.yellowDamage,
     whiteDamage: record.whiteDamage,
     abnormalDamage: Number.isFinite(record.abnormalDamage) ? record.abnormalDamage : 0,
@@ -985,6 +1228,10 @@ const applyRecord = (record) => {
       ? record.skillAttackEntries.map(value => createSkillAttackEntry(value))
       : [createSkillAttackEntry(0)]
   }
+  filmSelections.value = normalizeFilmSelections(record.filmSelections)
+  quickSelectState.value = record.quickSelectState && typeof record.quickSelectState === 'object'
+    ? record.quickSelectState
+    : null
   attackImportFeedback.value = ''
 }
 
@@ -1024,8 +1271,14 @@ const closeAttackImport = () => {
 }
 
 const importAttack = (record) => {
+  input.value.panelInt = record.panelInt
+  input.value.panelAtk = record.panelAtk
+  input.value.intPercent = record.intPercent
+  input.value.atkPercent = record.atkPercent
   input.value.attack = record.panelAtk
-  attackImportFeedback.value = `已从面板记录导入站街物魔攻 ${formatNumber(record.panelAtk)}（${formatDateTime(record.savedAt)}）`
+  // 百分比来自面板计算器，页面上不再保留快速选择的勾选状态，避免合计与输入不一致
+  quickSelectState.value = null
+  attackImportFeedback.value = `已导入站街力智 ${formatNumber(record.panelInt)}、站街物魔攻 ${formatNumber(record.panelAtk)}（${formatDateTime(record.savedAt)}）`
   showAttackImport.value = false
 }
 
@@ -1037,6 +1290,8 @@ const jumpToSavedRecords = async () => {
 
 const resetInput = () => {
   input.value = createEmptyInput()
+  filmSelections.value = createFilmSelections(false)
+  quickSelectState.value = null
   attackImportFeedback.value = ''
   saveFeedback.value = ''
 }

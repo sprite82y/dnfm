@@ -12,15 +12,34 @@ const MAX_SKILL_ATTACK_ENTRIES = 50
 
 const isNonNegativeNumber = (value) => Number.isFinite(value) && value >= 0
 
-// 兼容旧版本保存的记录：新增字段缺失时按 0/false 处理
-const withRecordDefaults = (record) => ({
-  ...record,
-  abnormalDamage: record.abnormalDamage ?? 0,
-  standingSkillAttack: record.standingSkillAttack ?? 0,
-  passiveSkillAttack: record.passiveSkillAttack ?? 0,
-  buffSkillAttack: record.buffSkillAttack ?? 0,
-  buffSkillAttackActive: record.buffSkillAttackActive === true
-})
+// 兼容旧版本保存的记录：新增字段缺失时按 0/false/null 处理
+// 属性伤害曾按独立乘区计算，确认与属性白字同义后，旧记录的取值合并进属性白字
+const withRecordDefaults = (record) => {
+  const { elementalDamage, ...rest } = record
+  return {
+    ...rest,
+    panelInt: Number.isFinite(record.panelInt) && record.panelInt > 0 ? record.panelInt : null,
+    panelAtk: Number.isFinite(record.panelAtk) && record.panelAtk > 0 ? record.panelAtk : null,
+    intPercent: record.intPercent ?? 0,
+    atkPercent: record.atkPercent ?? 0,
+    abnormalDamage: record.abnormalDamage ?? 0,
+    elementalWhite: (Number.isFinite(record.elementalWhite) ? record.elementalWhite : 0) +
+      (Number.isFinite(elementalDamage) ? elementalDamage : 0),
+    standingSkillAttack: record.standingSkillAttack ?? 0,
+    passiveSkillAttack: record.passiveSkillAttack ?? 0,
+    buffSkillAttack: record.buffSkillAttack ?? 0,
+    buffSkillAttackActive: record.buffSkillAttackActive === true,
+    filmSelections: record.filmSelections && typeof record.filmSelections === 'object'
+      ? record.filmSelections
+      : null,
+    quickSelectState: record.quickSelectState && typeof record.quickSelectState === 'object'
+      ? record.quickSelectState
+      : null
+  }
+}
+
+const isPositiveNumberOrMissing = (value) => value === undefined || value === null ||
+  (Number.isFinite(value) && value > 0)
 
 const isValidRecord = (record) => {
   return Boolean(record) &&
@@ -30,7 +49,11 @@ const isValidRecord = (record) => {
     Number.isFinite(record.savedAt) &&
     record.savedAt >= 0 &&
     record.savedAt <= MAX_DATE_TIMESTAMP &&
-    (record.attack === null || isNonNegativeNumber(record.attack)) &&
+    (record.attack === null || record.attack === undefined || isNonNegativeNumber(record.attack)) &&
+    isPositiveNumberOrMissing(record.panelInt) &&
+    isPositiveNumberOrMissing(record.panelAtk) &&
+    isNonNegativeNumber(record.intPercent ?? 0) &&
+    isNonNegativeNumber(record.atkPercent ?? 0) &&
     isNonNegativeNumber(record.yellowDamage) &&
     isNonNegativeNumber(record.whiteDamage) &&
     isNonNegativeNumber(record.abnormalDamage ?? 0) &&
@@ -44,6 +67,8 @@ const isValidRecord = (record) => {
     isNonNegativeNumber(record.buffSkillAttack ?? 0) &&
     (record.buffSkillAttackActive === undefined || typeof record.buffSkillAttackActive === 'boolean') &&
     (record.passiveSkillAttack ?? 0) <= (record.standingSkillAttack ?? 0) &&
+    (record.filmSelections === undefined || record.filmSelections === null || typeof record.filmSelections === 'object') &&
+    (record.quickSelectState === undefined || record.quickSelectState === null || typeof record.quickSelectState === 'object') &&
     Array.isArray(record.skillAttackEntries) &&
     record.skillAttackEntries.length <= MAX_SKILL_ATTACK_ENTRIES &&
     record.skillAttackEntries.every(isNonNegativeNumber)

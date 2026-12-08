@@ -30,7 +30,21 @@ import {
   failureRuleSummaries
 } from '../src/constants/amplifyData.js'
 import { synthesize, generateEntries } from '../src/utils/synthesis.js'
-import { DRAGON_SCALE, FILM_SKILL_ATTACK_PRESETS, MAGIC_SEAL_STATS, PASSIVE_SKILL_ATTACK_PRESETS, PERCENT_QUICK_GROUPS, STAT_PANEL_DIVISOR, BUFF_SKILL_ATTACK_PRESETS } from '../src/constants/statData.js'
+import {
+  DRAGON_SCALE,
+  FILM_SKILL_ATTACK_PRESETS,
+  MAGIC_SEAL_STATS,
+  PASSIVE_SKILL_ATTACK_PRESETS,
+  PERCENT_QUICK_GROUPS,
+  STAT_PANEL_DIVISOR,
+  BUFF_SKILL_ATTACK_PRESETS
+} from '../src/constants/statData.js'
+import { CRIT_VALUE_PER_CRIT_RATE, FILM_GROUPS, FILM_SLOTS } from '../src/constants/filmData.js'
+import {
+  aggregateFilmStats,
+  calculateFilmPanel,
+  createEmptyFilmStats
+} from '../src/utils/filmCalculator.js'
 import {
   calculateDragonProgress,
   calculateDragonScaleSkillAttack,
@@ -765,6 +779,19 @@ test('异常伤害作为独立乘区与黄白字乘算', () => {
   )
 })
 
+test('属性伤害与属性白字同义，按属强乘区折算后计入白字乘区', () => {
+  const result = calculateDamageMultiplier({
+    elementalWhite: 20,
+    elementalStrength: 220,
+    elementalResistance: 0
+  })
+
+  // 属性白字 20% × 属强乘区 2.05 = 41%，只放大白字乘区，不存在独立的属性伤害乘区
+  assert.ok(Math.abs(result.elementalWhiteDamage - 41) < 1e-9)
+  assert.ok(Math.abs(result.whiteMultiplier - 1.41) < 1e-9)
+  assert.equal(result.elementalDamageMultiplier, undefined)
+})
+
 test('站街技攻、被动技攻、buff技攻按面板技攻口径折算', () => {
   // 站街技攻 100%、被动 14%：还原为基础装备技攻 75.4386%，再乘回被动 = 200%
   const standing = calculatePanelSkillAttackMultiplier({
@@ -855,6 +882,10 @@ const makeDamageRecord = (index) => ({
   id: `damage-record-${index}`,
   savedAt: 1000 + index,
   attack: 3000 + index,
+  panelInt: 5000 + index,
+  panelAtk: 3000 + index,
+  intPercent: 30,
+  atkPercent: 20,
   yellowDamage: 10,
   whiteDamage: 20,
   abnormalDamage: 13,
@@ -867,7 +898,10 @@ const makeDamageRecord = (index) => ({
   passiveSkillAttack: 14,
   buffSkillAttack: 12.5,
   buffSkillAttackActive: true,
-  skillAttackEntries: [10, 20]
+  skillAttackEntries: [10, 20],
+  filmSelections: {
+    weapon: { enabled: true, word1: 'damage', word2: 'skillAttack' }
+  }
 })
 
 test('伤害倍率词条记录上限为 20 条，超出后删除最早记录', () => {
@@ -905,6 +939,12 @@ test('旧版伤害倍率记录缺少新增字段时按默认值兼容', () => {
   delete legacyRecord.passiveSkillAttack
   delete legacyRecord.buffSkillAttack
   delete legacyRecord.buffSkillAttackActive
+  delete legacyRecord.panelInt
+  delete legacyRecord.panelAtk
+  delete legacyRecord.intPercent
+  delete legacyRecord.atkPercent
+  delete legacyRecord.filmSelections
+  delete legacyRecord.quickSelectState
 
   const normalized = normalizeDamageRecords([legacyRecord])
   assert.equal(normalized.length, 1)
@@ -913,4 +953,136 @@ test('旧版伤害倍率记录缺少新增字段时按默认值兼容', () => {
   assert.equal(normalized[0].passiveSkillAttack, 0)
   assert.equal(normalized[0].buffSkillAttack, 0)
   assert.equal(normalized[0].buffSkillAttackActive, false)
+  assert.equal(normalized[0].panelInt, null)
+  assert.equal(normalized[0].panelAtk, null)
+  assert.equal(normalized[0].intPercent, 0)
+  assert.equal(normalized[0].atkPercent, 0)
+  assert.equal(normalized[0].filmSelections, null)
+  assert.equal(normalized[0].quickSelectState, null)
+})
+
+test('快速选择的力智/物魔攻勾选状态随记录保存与恢复', () => {
+  const quickSelectState = {
+    int: { top: 60, film: true, accessory: 40, setPotential: null },
+    atk: { weapon: 80, weaponCostume: true, pants: 62, film: true, earring: null, halo: true },
+    setPotentialGrade: '传世',
+    setPotentialLevel: 'Ⅳ'
+  }
+  const records = addDamageRecord([], { ...makeDamageRecord(0), quickSelectState })
+  assert.equal(records.length, 1)
+  assert.deepEqual(records[0].quickSelectState, quickSelectState)
+
+  // 持久化后重新读取仍需保留勾选状态
+  const reloaded = normalizeDamageRecords(JSON.parse(JSON.stringify(records)))
+  assert.deepEqual(reloaded[0].quickSelectState, quickSelectState)
+})
+
+test('旧版记录中的属性伤害合并进属性白字', () => {
+  const legacyRecord = { ...makeDamageRecord(0), elementalDamage: 2 }
+  const normalized = normalizeDamageRecords([legacyRecord])
+
+  assert.equal(normalized.length, 1)
+  assert.equal(normalized[0].elementalWhite, 22)
+  assert.equal('elementalDamage' in normalized[0], false)
+})
+
+// ---------- 75级贴膜 ----------
+
+test('75级贴膜字典覆盖 12 个装备部位', () => {
+  assert.equal(CRIT_VALUE_PER_CRIT_RATE, 41.4)
+  assert.equal(FILM_SLOTS.length, 12)
+  assert.deepEqual(FILM_GROUPS.map(group => group.label), ['武器', '防具', '首饰', '特殊装备'])
+  assert.deepEqual(
+    FILM_GROUPS.find(group => group.key === 'armor').slots.map(slot => slot.label),
+    ['头肩', '上衣', '下装', '腰带', '鞋']
+  )
+
+  const byKey = Object.fromEntries(FILM_SLOTS.map(slot => [slot.key, slot]))
+  assert.deepEqual(byKey.weapon.word1Options.map(option => option.label), [
+    '力智 +200',
+    '属强 +20',
+    '伤害 +10%',
+    '附加伤害 +10%'
+  ])
+  assert.deepEqual(byKey.weapon.word1Options[0].stats, { flatInt: 200 })
+  assert.deepEqual(byKey.weapon.word2Options.map(option => option.label), ['技攻 +5%', '异常伤害 +5%'])
+  assert.deepEqual(byKey.weapon.word2Options[0].stats, { skillAttack: 5 })
+  assert.deepEqual(byKey.top.word2Options.map(option => option.label), ['伤害 +5%', '异常伤害 +2.5%'])
+  assert.deepEqual(byKey.shoulder.word2Options.map(option => option.label), ['力智 +5%', '属性白字 +2%'])
+  assert.deepEqual(byKey.shoulder.word2Options[1].stats, { elementalWhite: 2 })
+  assert.deepEqual(byKey.necklace.word2Options.map(option => option.label), ['物魔攻 +7%', '物魔攻 +8%', '属强 +16'])
+  assert.deepEqual(byKey.ring.word2Options.map(option => option.label), ['附加伤害 +6%', '附加伤害 +7%', '属强 +16'])
+  assert.deepEqual(byKey.bracelet.word2Options.map(option => option.label), ['技攻 +2.5%', '异常伤害 +2.5%'])
+})
+
+test('贴膜词条按已启用部位汇总，未启用部位不计入', () => {
+  const selections = {
+    weapon: { enabled: true, word1: 'damage', word2: 'skillAttack' },
+    top: { enabled: true, word1: 'damage', word2: 'abnormal' },
+    shoulder: { enabled: false, word1: 'critValue', word2: 'intPercent' }
+  }
+  const stats = aggregateFilmStats(selections)
+
+  assert.equal(stats.selectedSlotCount, 2)
+  assert.equal(stats.flatInt, 0)
+  assert.equal(stats.elementalStrength, 0)
+  assert.equal(stats.damageBonus, 12) // 武器10 + 上衣词条1 2
+  assert.equal(stats.additionalDamage, 0)
+  assert.equal(stats.abnormalDamage, 2.5)
+  assert.equal(stats.skillAttack, 5)
+  assert.ok(Math.abs(stats.critRateIncrease) < 1e-9)
+
+  const critStats = aggregateFilmStats({
+    shoulder: { enabled: true, word1: 'critValue', word2: 'intPercent' }
+  })
+  assert.equal(critStats.critValue, 40)
+  assert.equal(critStats.intPercent, 5)
+  assert.ok(Math.abs(critStats.critRateIncrease - 40 / 41.4) < 1e-9)
+
+  // 防具词条2 的「属性白字 +2%」计入属性白字词条，不再作为独立属性伤害
+  const whiteStats = aggregateFilmStats({
+    shoulder: { enabled: true, word1: 'damage', word2: 'elementalWhite' }
+  })
+  assert.equal(whiteStats.elementalWhite, 2)
+  assert.equal(whiteStats.damageBonus, 2)
+})
+
+test('贴膜词条支持单选或取消', () => {
+  const single = aggregateFilmStats({
+    weapon: { enabled: true, word1: 'damage', word2: null }
+  })
+  assert.equal(single.selectedSlotCount, 1)
+  assert.equal(single.damageBonus, 10)
+  assert.equal(single.skillAttack, 0)
+
+  const cleared = aggregateFilmStats({
+    weapon: { enabled: false, word1: null, word2: null }
+  })
+  assert.equal(cleared.selectedSlotCount, 0)
+  assert.equal(cleared.damageBonus, 0)
+})
+
+test('贴膜固定/百分比属性计算进图力智与物魔攻', () => {
+  const stats = {
+    ...createEmptyFilmStats(),
+    flatInt: 200,
+    intPercent: 5,
+    flatAtk: 13,
+    atkPercent: 8
+  }
+  const result = calculateFilmPanel({
+    panelInt: 5000,
+    panelAtk: 3000,
+    intPercent: 30,
+    atkPercent: 20,
+    filmStats: stats
+  })
+
+  // 基础力智 3846.1538，进图力智 (3846.1538+200)×1.35 = 5462.3077
+  assert.ok(Math.abs(result.baseInt - 5000 / 1.3) < 1e-9)
+  assert.ok(Math.abs(result.newPanelInt - (5000 / 1.3 + 200) * 1.35) < 1e-9)
+  assert.ok(Math.abs(result.baseAtk - 125) < 1e-9)
+  assert.ok(Math.abs(result.newBaseAtk - 138) < 1e-9)
+  const expectedPanelAtk = ((5000 / 1.3 + 200) * 1.35 / 250) * 138 * 1.28
+  assert.ok(Math.abs(result.newPanelAtk - expectedPanelAtk) < 1e-9)
 })

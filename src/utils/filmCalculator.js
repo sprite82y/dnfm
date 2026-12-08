@@ -1,0 +1,113 @@
+import { CRIT_VALUE_PER_CRIT_RATE, FILM_SLOTS } from '../constants/filmData'
+import { calculateStatChange, calculateStatConversion } from './statCalculator'
+
+export const createFilmSelections = (enabled = false) => {
+  const selections = {}
+  FILM_SLOTS.forEach(slot => {
+    selections[slot.key] = {
+      enabled,
+      word1: enabled ? slot.word1Options[0].key : null,
+      word2: enabled ? slot.word2Options[0].key : null
+    }
+  })
+  return selections
+}
+
+export const normalizeFilmSelections = (source) => {
+  const selections = createFilmSelections(false)
+  if (!source || typeof source !== 'object') return selections
+
+  FILM_SLOTS.forEach(slot => {
+    const selected = source[slot.key]
+    if (!selected || typeof selected !== 'object') return
+    const word1 = slot.word1Options.find(option => option.key === selected.word1)
+    const word2 = slot.word2Options.find(option => option.key === selected.word2)
+    const enabled = selected.enabled === true && Boolean(word1 || word2)
+    selections[slot.key] = {
+      enabled,
+      word1: enabled && word1 ? word1.key : null,
+      word2: enabled && word2 ? word2.key : null
+    }
+  })
+  return selections
+}
+
+export const createEmptyFilmStats = () => ({
+  flatInt: 0,
+  intPercent: 0,
+  flatAtk: 0,
+  atkPercent: 0,
+  elementalStrength: 0,
+  damageBonus: 0,
+  additionalDamage: 0,
+  critValue: 0,
+  critDamageBonus: 0,
+  skillAttack: 0,
+  abnormalDamage: 0,
+  elementalWhite: 0
+})
+
+const addFilmStats = (target, stats = {}) => {
+  Object.keys(target).forEach(key => {
+    if (Number.isFinite(stats[key])) {
+      target[key] += stats[key]
+    }
+  })
+}
+
+/**
+ * 汇总所有已启用贴膜的词条1 + 词条2属性。
+ * selections 形如 { weapon: { enabled: true, word1: 'weaponWord1', word2: 'weaponWord2' }, ... }
+ */
+export const aggregateFilmStats = (selections = {}) => {
+  const totals = createEmptyFilmStats()
+  let selectedSlotCount = 0
+
+  FILM_SLOTS.forEach(slot => {
+    const selection = selections[slot.key]
+    if (!selection || selection.enabled === false) return
+
+    const word1 = slot.word1Options.find(option => option.key === selection.word1)
+    const word2 = slot.word2Options.find(option => option.key === selection.word2)
+    if (word1) addFilmStats(totals, word1.stats)
+    if (word2) addFilmStats(totals, word2.stats)
+    if (word1 || word2) selectedSlotCount += 1
+  })
+
+  return {
+    ...totals,
+    selectedSlotCount,
+    critRateIncrease: totals.critValue / CRIT_VALUE_PER_CRIT_RATE
+  }
+}
+
+/**
+ * 根据站街面板 + 贴膜词条固定/百分比加成，计算进图后的力智与物魔攻。
+ * 贴膜固定属性已包含在站街面板中，这里只叠加进图生效的词条属性。
+ */
+export const calculateFilmPanel = ({
+  panelInt,
+  panelAtk,
+  intPercent,
+  atkPercent,
+  filmStats
+}) => {
+  const base = calculateStatConversion({ panelInt, panelAtk, intPercent, atkPercent })
+  const changed = calculateStatChange({
+    baseInt: base.baseInt,
+    baseAtk: base.baseAtk,
+    intPercent,
+    atkPercent,
+    deltaBaseInt: filmStats.flatInt,
+    deltaBaseAtk: filmStats.flatAtk,
+    deltaIntPercent: filmStats.intPercent,
+    deltaAtkPercent: filmStats.atkPercent
+  })
+
+  return {
+    ...changed,
+    baseInt: base.baseInt,
+    baseAtk: base.baseAtk,
+    critRateIncrease: filmStats.critValue / CRIT_VALUE_PER_CRIT_RATE
+  }
+}
