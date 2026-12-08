@@ -446,16 +446,6 @@
                   <p v-if="dragonCapExceeded" class="text-danger small fw-semibold mt-2 mb-0">
                     ⚠️ 装备总技攻加成 {{ formatPercent(dragonTotals.equipmentSkillAttack) }} 已超过{{ dragonTier.grade }}龙鳞套 buff 上限 {{ formatIntegerPercent(dragonCap) }}。
                   </p>
-                  <div v-else-if="dragonProgress" class="alert alert-info py-2 small mt-2 mb-0">
-                    <div>
-                      距离下一档（{{ dragonResult.strengthTier + 1 }} 档）还需
-                      <strong>{{ formatNumber(dragonProgress.nextTierBaseInt) }}</strong> 点基础力智。
-                    </div>
-                    <div class="mt-1">
-                      达到满技攻还需 <strong>{{ formatNumber(dragonProgress.capBaseInt) }}</strong> 点基础力智，
-                      或提升 <strong>{{ formatPercent(dragonProgress.capEquipmentSkillAttack) }}</strong> 装备技攻。
-                    </div>
-                  </div>
                 </div>
                 <div class="col-lg-8">
                   <div v-if="!dragonTotals" class="text-center py-4 text-muted">
@@ -467,18 +457,27 @@
                         <div class="h-100 rounded-3 border border-secondary-subtle bg-light p-3">
                           <div class="small text-muted">千点力智档位</div>
                           <div class="fs-4 fw-bold text-dark">{{ dragonResult.strengthTier }} 档</div>
+                          <div v-if="dragonProgress" class="text-muted mt-1" style="font-size: 0.75rem;">
+                            距离下一档（{{ dragonResult.strengthTier + 1 }} 档）还需 {{ formatNumber(dragonProgress.nextTierBaseInt) }} 点基础力智
+                          </div>
                         </div>
                       </div>
                       <div class="col-sm-4">
                         <div class="h-100 rounded-3 border border-primary-subtle bg-primary-subtle p-3">
                           <div class="small text-primary-emphasis">每层技攻</div>
                           <div class="fs-4 fw-bold text-primary">{{ formatPercent(dragonResult.perLayer) }}</div>
+                          <div class="small text-primary-emphasis mt-1">
+                            {{ DRAGON_SCALE.basePerLayer }}% + floor({{ formatNumber(dragonStrength) }} / {{ DRAGON_SCALE.strengthStep }}) × {{ DRAGON_SCALE.perThousand }}% = {{ formatPercent(dragonResult.perLayer) }}
+                          </div>
                         </div>
                       </div>
                       <div class="col-sm-4">
                         <div class="h-100 rounded-3 border border-success-subtle bg-success-subtle p-3">
                           <div class="small text-success-emphasis">龙鳞套技攻加成</div>
                           <div class="fs-4 fw-bold text-success">{{ formatIntegerPercent(dragonResult.setSkillAttack) }}</div>
+                          <div class="small text-success-emphasis mt-1">
+                            floor({{ dragonTier.layers }} × {{ formatPercent(dragonResult.perLayer) }}) = floor({{ formatPercent(dragonResult.rawSetSkillAttack) }}) = {{ formatIntegerPercent(dragonResult.setSkillAttack) }}
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -504,7 +503,7 @@
                       </div>
                     </div>
                     <div class="row g-3">
-                      <div class="col-12">
+                      <div :class="dragonProgress ? 'col-md-6' : 'col-12'">
                         <div class="h-100 rounded-3 border border-primary-subtle bg-primary-subtle p-3">
                           <div class="small text-primary-emphasis">装备总技攻加成</div>
                           <div class="fs-3 fw-bold text-primary">{{ formatPercentOne(dragonTotals.equipmentSkillAttack) }}</div>
@@ -513,10 +512,15 @@
                           </div>
                         </div>
                       </div>
-                    </div>
-                    <div class="small text-muted mt-3">
-                      每层 = {{ DRAGON_SCALE.basePerLayer }}% + floor({{ formatNumber(dragonStrength) }} / {{ DRAGON_SCALE.strengthStep }}) × {{ DRAGON_SCALE.perThousand }}% = {{ formatPercent(dragonResult.perLayer) }}；
-                      套装 = floor({{ dragonTier.layers }} × {{ formatPercent(dragonResult.perLayer) }}) = floor({{ formatPercent(dragonResult.rawSetSkillAttack) }}) = {{ formatIntegerPercent(dragonResult.setSkillAttack) }}。
+                      <div v-if="dragonProgress" class="col-md-6">
+                        <div class="h-100 rounded-3 border border-info-subtle bg-info-subtle p-3">
+                          <div class="small text-info-emphasis">满技攻提示</div>
+                          <div class="small text-info-emphasis mt-1">
+                            达到满技攻还需 <strong>{{ formatNumber(dragonProgress.capBaseInt) }}</strong> 点基础力智，
+                            或提升 <strong>{{ formatPercent(dragonProgress.capEquipmentSkillAttack) }}</strong> 装备技攻。
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </template>
                 </div>
