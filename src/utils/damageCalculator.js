@@ -39,14 +39,14 @@ export const calculateCritDamageMultiplier = ({
 
 /**
  * 多条技攻按乘算合并：Π(1 + 技攻_i / 100)
- * 复用「面板与技攻计算器」的装备技攻乘算口径。
+ * 复用装备技攻乘算口径。
  */
 export const calculateSkillAttackMultiplier = (entries = []) => {
   return 1 + calculateEquipmentSkillAttackProduct(entries) / 100
 }
 
 /**
- * 按「面板与技攻计算器」的口径计算技攻乘区：
+ * 按面板技攻口径计算技攻乘区：
  * 装备技攻 = (1 + 站街技攻) / (1 + 技能被动技攻) - 1，再乘额外装备技攻
  * 技能技攻 = 1 + 技能被动技攻 + 技能buff技攻（主动释放时）
  * 技攻乘区 = (1 + 装备技攻) × 技能技攻

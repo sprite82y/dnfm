@@ -30,9 +30,6 @@
                 <button type="button" class="btn btn-sm btn-outline-primary" @click="showFilmQuickSelect = true">
                   ⚡ 快速选择（力智 / 物魔攻 / 贴膜）
                 </button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" @click="openAttackImport">
-                  从面板导入
-                </button>
               </div>
             </div>
             <div class="row g-3 mb-2">
@@ -119,8 +116,7 @@
                   placeholder="例如 3000"
                 />
               </div>
-              <div class="form-text">技能按 {{ DAMAGE_SKILL_ATTACK_RATE }}% × 物魔攻倍率计算；也可从「面板与技攻计算器」的保存记录导入站街物魔攻。</div>
-              <div v-if="attackImportFeedback" class="small text-success mt-1">{{ attackImportFeedback }}</div>
+              <div class="form-text">技能按 {{ DAMAGE_SKILL_ATTACK_RATE }}% × 物魔攻倍率计算。</div>
             </div>
 
             <h6 class="text-uppercase text-muted small fw-bold mb-3">伤害词条</h6>
@@ -383,7 +379,7 @@
                 删除
               </button>
             </div>
-            <p class="form-text mb-2">多条额外技攻按 (1 + 技攻a) × (1 + 技攻b) × … 乘算，参考「面板与技攻计算器」的技攻算法。</p>
+            <p class="form-text mb-2">多条额外技攻按 (1 + 技攻a) × (1 + 技攻b) × … 乘算，与装备技攻乘算口径一致。</p>
             <div v-if="result" class="rounded-3 border border-secondary-subtle bg-light p-2 mb-3 small text-muted">
               技攻乘区 ×{{ formatFactor(result.skillAttackMultiplier) }} ｜
               装备技攻 +{{ formatPercent(result.skillAttackBreakdown.equipmentSkillAttack) }} ｜
@@ -878,68 +874,6 @@
     </div>
 
     <template #overlay>
-      <div v-if="showAttackImport">
-        <div
-          class="modal fade show d-block"
-          tabindex="-1"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="attackImportTitle"
-          @click.self="closeAttackImport"
-        >
-          <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content">
-              <div class="modal-header bg-primary-subtle">
-                <h5 id="attackImportTitle" class="modal-title fw-bold">从面板与技攻计算器导入站街面板</h5>
-                <button type="button" class="btn-close" aria-label="关闭" @click="closeAttackImport"></button>
-              </div>
-              <div class="modal-body">
-                <div v-if="statRecords.length === 0" class="text-center py-4">
-                  <div class="fs-3 mb-2">🧮</div>
-                  <p class="text-muted mb-2">暂无可导入的保存记录</p>
-                  <router-link to="/stat-converter" class="btn btn-sm btn-outline-primary">
-                    前往面板与技攻计算器
-                  </router-link>
-                </div>
-                <div v-else class="table-responsive">
-                  <p class="small text-muted mb-3">导入记录中的站街力智、站街物魔攻、力智加成和物魔攻加成，用于计算含贴膜的进图面板。</p>
-                  <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
-                      <tr>
-                        <th scope="col" class="text-nowrap">保存时间</th>
-                        <th scope="col" class="text-end text-nowrap">站街力智</th>
-                        <th scope="col" class="text-end text-nowrap">站街物魔攻</th>
-                        <th scope="col" class="text-end text-nowrap">力智加成</th>
-                        <th scope="col" class="text-end text-nowrap">物魔攻加成</th>
-                        <th scope="col" class="text-center text-nowrap">操作</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr v-for="record in statRecords" :key="record.id">
-                        <td class="text-nowrap small">{{ formatDateTime(record.savedAt) }}</td>
-                        <td class="text-end">{{ formatNumber(record.panelInt) }}</td>
-                        <td class="text-end fw-semibold text-primary">{{ formatNumber(record.panelAtk) }}</td>
-                        <td class="text-end">{{ formatPercent(record.intPercent) }}</td>
-                        <td class="text-end">{{ formatPercent(record.atkPercent) }}</td>
-                        <td class="text-center">
-                          <button type="button" class="btn btn-sm btn-primary" @click="importAttack(record)">
-                            导入
-                          </button>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-              <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" @click="closeAttackImport">关闭</button>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="modal-backdrop fade show"></div>
-      </div>
-
       <div v-if="showOverwriteConfirm">
         <div
           class="modal fade show d-block"
@@ -1016,7 +950,6 @@ import {
   loadDamageRecords,
   persistDamageRecords
 } from '../utils/damageRecords'
-import { loadStatRecords } from '../utils/statRecords'
 
 let nextSkillAttackEntryId = 1
 
@@ -1056,9 +989,6 @@ const savedRecords = ref(loadDamageRecords())
 const savedRecordsExpanded = ref(false)
 const savedRecordsSection = ref(null)
 const saveFeedback = ref('')
-const attackImportFeedback = ref('')
-const showAttackImport = ref(false)
-const statRecords = ref([])
 const showOverwriteConfirm = ref(false)
 const pendingRecord = ref(null)
 
@@ -1534,7 +1464,7 @@ const handleSaveShortcut = (event) => {
   if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return
   event.preventDefault()
   if (event.repeat) return
-  if (showAttackImport.value || showOverwriteConfirm.value || !canSave.value) return
+  if (showOverwriteConfirm.value || !canSave.value) return
   requestSave()
 }
 
@@ -1568,7 +1498,6 @@ const applyRecord = (record) => {
   quickSelectState.value = record.quickSelectState && typeof record.quickSelectState === 'object'
     ? record.quickSelectState
     : null
-  attackImportFeedback.value = ''
 }
 
 const importRecord = (record) => {
@@ -1597,27 +1526,6 @@ const confirmOverwrite = () => {
   if (record) commitRecord(record)
 }
 
-const openAttackImport = () => {
-  statRecords.value = loadStatRecords()
-  showAttackImport.value = true
-}
-
-const closeAttackImport = () => {
-  showAttackImport.value = false
-}
-
-const importAttack = (record) => {
-  input.value.panelInt = record.panelInt
-  input.value.panelAtk = record.panelAtk
-  input.value.intPercent = record.intPercent
-  input.value.atkPercent = record.atkPercent
-  input.value.attack = record.panelAtk
-  // 百分比来自面板计算器，页面上不再保留快速选择的勾选状态，避免合计与输入不一致
-  quickSelectState.value = null
-  attackImportFeedback.value = `已导入站街力智 ${formatNumber(record.panelInt)}、站街物魔攻 ${formatNumber(record.panelAtk)}（${formatDateTime(record.savedAt)}）`
-  showAttackImport.value = false
-}
-
 const jumpToSavedRecords = async () => {
   savedRecordsExpanded.value = true
   await nextTick()
@@ -1628,7 +1536,6 @@ const resetInput = () => {
   input.value = createEmptyInput()
   filmSelections.value = createFilmSelections(false)
   quickSelectState.value = null
-  attackImportFeedback.value = ''
   saveFeedback.value = ''
 }
 </script>

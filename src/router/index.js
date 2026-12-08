@@ -24,12 +24,6 @@ const routes = [
     component: () => import('../pages/DamageCalculator.vue')
   },
   {
-    path: '/stat-converter',
-    name: 'StatConverter',
-    meta: { title: '面板与技攻计算器' },
-    component: () => import('../pages/StatConverter.vue')
-  },
-  {
     path: '/damage-multiplier',
     name: 'DamageMultiplier',
     meta: { title: '伤害倍率计算器' },

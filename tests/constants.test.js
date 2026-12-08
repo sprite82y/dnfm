@@ -68,7 +68,6 @@ import {
   addDamageRecord,
   normalizeDamageRecords
 } from '../src/utils/damageRecords.js'
-import { MAX_SAVED_STAT_RECORDS, addStatRecord, normalizeStatRecords } from '../src/utils/statRecords.js'
 
 // ---------- 源石 ----------
 
@@ -642,76 +641,6 @@ test('基础装备技攻、装备总技攻与最终技攻按技攻公式计算',
   assert.equal(withPassive.baseEquipmentSkillAttack, 0)
   assert.equal(withPassive.equipmentSkillAttack, 0)
   assert.equal(withPassive.finalSkillAttack, 100)
-})
-
-// ---------- 力智 / 物魔攻输入记录 ----------
-
-const makeStatRecord = (index) => ({
-  id: `record-${index}`,
-  savedAt: 1000 + index,
-  panelInt: 5000 + index,
-  panelAtk: 3000 + index,
-  intPercent: 30,
-  atkPercent: 20
-})
-
-test('输入记录上限为 20 条，超出后删除最早保存的记录', () => {
-  assert.equal(MAX_SAVED_STAT_RECORDS, 20)
-
-  // 数组约定：第 0 条最新，最后一条最早
-  const records = Array.from({ length: MAX_SAVED_STAT_RECORDS }, (_, i) => makeStatRecord(i))
-  const next = addStatRecord(records, makeStatRecord(20))
-
-  assert.equal(next.length, MAX_SAVED_STAT_RECORDS)
-  assert.equal(next[0].id, 'record-20')
-  assert.ok(!next.some(record => record.id === `record-${MAX_SAVED_STAT_RECORDS - 1}`), '最早记录应被删除')
-  assert.equal(next[next.length - 1].id, 'record-18')
-})
-
-test('异常保存记录会被过滤并限制最多 20 条', () => {
-  const valid = makeStatRecord(0)
-  const records = [
-    valid,
-    null,
-    { ...makeStatRecord(1), panelInt: '5000' },
-    { ...makeStatRecord(2), savedAt: 1e308 },
-    { ...makeStatRecord(3), panelInt: 0 },
-    ...Array.from({ length: 25 }, (_, i) => makeStatRecord(i + 4))
-  ]
-
-  const normalized = normalizeStatRecords(records)
-  assert.equal(normalized.length, MAX_SAVED_STAT_RECORDS)
-  assert.ok(normalized.every(record => typeof record.panelInt === 'number' && record.panelInt > 0))
-  assert.ok(normalized.every(record => record.savedAt >= 0 && record.savedAt <= 8640000000000000))
-  assert.equal(normalizeStatRecords('not-an-array').length, 0)
-  assert.equal(addStatRecord([], { ...valid, panelInt: Number.NaN }).length, 0)
-})
-
-test('保存记录保留快速选择快照字段', () => {
-  const quickSelections = {
-    int: { top: 52, film: true, accessory: 20 },
-    atk: { weapon: 80, weaponCostume: true, pants: 50, film: true, earring: 20, halo: true },
-    setPotentialGrade: '超凡',
-    setPotentialLevel: null
-  }
-  const record = { ...makeStatRecord(0), quickSelections }
-  const next = addStatRecord([], record)
-
-  assert.deepEqual(next[0].quickSelections, quickSelections)
-})
-
-test('保存记录保留龙鳞套输入快照字段', () => {
-  const dragonInput = {
-    layers: 90,
-    standingSkillAttack: 3422,
-    passiveSkillAttack: 14,
-    filmSkillAttack: 10.32,
-    filmPresetSelections: [true, true, false]
-  }
-  const record = { ...makeStatRecord(0), dragonInput }
-  const next = addStatRecord([], record)
-
-  assert.deepEqual(next[0].dragonInput, dragonInput)
 })
 
 // ---------- 伤害倍率计算 ----------
