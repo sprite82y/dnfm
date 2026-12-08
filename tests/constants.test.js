@@ -23,9 +23,11 @@ import {
   failureRuleSummaries
 } from '../src/constants/amplifyData.js'
 import { synthesize, generateEntries } from '../src/utils/synthesis.js'
-import { DRAGON_SCALE, MAGIC_SEAL_STATS, PERCENT_QUICK_GROUPS, STAT_PANEL_DIVISOR } from '../src/constants/statData.js'
+import { DRAGON_SCALE, FILM_SKILL_ATTACK_PRESETS, MAGIC_SEAL_STATS, PASSIVE_SKILL_ATTACK_PRESETS, PERCENT_QUICK_GROUPS, STAT_PANEL_DIVISOR } from '../src/constants/statData.js'
 import {
+  calculateDragonProgress,
   calculateDragonScaleSkillAttack,
+  calculateEquipmentSkillAttackProduct,
   calculateSkillAttackTotals,
   calculateStatChange,
   calculateStatConversion,
@@ -542,12 +544,45 @@ test('龙鳞套装技攻按整千力智与层数向下取整', () => {
   assert.equal(exactBoundary.setSkillAttack, 246)
 })
 
+test('技能被动技攻快速档位与龙鳞成长提示计算', () => {
+  assert.deepEqual(PASSIVE_SKILL_ATTACK_PRESETS, [14, 27])
+  assert.deepEqual(FILM_SKILL_ATTACK_PRESETS, [2.5, 2.5, 5])
+  assert.ok(Math.abs(calculateEquipmentSkillAttackProduct(FILM_SKILL_ATTACK_PRESETS) - 10.315625) < 1e-9)
+
+  const progress = calculateDragonProgress({
+    strength: 22777,
+    layers: 70,
+    intPercent: 30,
+    setSkillAttack: 177,
+    baseEquipmentSkillAttack: 0,
+    filmSkillAttack: 0,
+    buffCap: 9500
+  })
+  assert.equal(progress.nextTierPanelInt, 23000)
+  assert.equal(progress.nextTierBaseInt, 172)
+  const expectedEquipmentSkillAttack = ((1 + 9500 / 100) / (1 + 177 / 100) - 1) * 100
+  assert.ok(Math.abs(progress.capEquipmentSkillAttack - expectedEquipmentSkillAttack) < 1e-9)
+  assert.ok(Math.abs(progress.targetSetSkillAttack - 9500) < 1e-9)
+  assert.equal(progress.capBaseInt, 1463249)
+
+  const nearCap = calculateDragonProgress({
+    strength: 23766.18,
+    layers: 90,
+    intPercent: 0,
+    setSkillAttack: 234,
+    baseEquipmentSkillAttack: 2989.473684210526,
+    filmSkillAttack: 2.5,
+    buffCap: 10500
+  })
+  assert.ok(Math.abs(nearCap.capEquipmentSkillAttack - 0.2192233308759839) < 1e-9)
+})
+
 test('基础装备技攻、装备总技攻与最终技攻按技攻公式计算', () => {
   const totals = calculateSkillAttackTotals({
     standingSkillAttack: 100,
     passiveSkillAttack: 0,
     dragonScaleSkillAttack: 177,
-    activeSkillAttack: 2.5
+    filmSkillAttack: 2.5
   })
 
   assert.equal(totals.baseEquipmentSkillAttack, 100)
@@ -558,7 +593,7 @@ test('基础装备技攻、装备总技攻与最终技攻按技攻公式计算',
     standingSkillAttack: 0,
     passiveSkillAttack: 0,
     dragonScaleSkillAttack: 177,
-    activeSkillAttack: 2.5
+    filmSkillAttack: 2.5
   })
   assert.ok(Math.abs(reference.equipmentSkillAttack - 183.925) < 1e-9)
 
@@ -566,7 +601,7 @@ test('基础装备技攻、装备总技攻与最终技攻按技攻公式计算',
     standingSkillAttack: 100,
     passiveSkillAttack: 100,
     dragonScaleSkillAttack: 0,
-    activeSkillAttack: 0
+    filmSkillAttack: 0
   })
   assert.equal(withPassive.baseEquipmentSkillAttack, 0)
   assert.equal(withPassive.equipmentSkillAttack, 0)

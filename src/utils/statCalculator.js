@@ -119,8 +119,83 @@ export const calculateDragonScaleSkillAttack = ({ strength, layers }) => {
 }
 
 /**
+ * 多个装备技攻词条按乘算合并，返回合并后的百分比。
+ */
+export const calculateEquipmentSkillAttackProduct = (values) => {
+  const product = values.reduce((factor, value) => factor * (1 + value / 100), 1)
+  return (product - 1) * 100
+}
+
+/**
+ * 龙鳞套成长提示：
+ * - 距离下一档（每 1000 点站街力智）还需要多少基础力智
+ * - 距离当前档 buff 上限还需要多少基础力智，或需要提升多少装备技攻
+ * 力智单位均为「站街力智」，基础力智按当前力智百分比折算。
+ */
+export const calculateDragonProgress = ({
+  strength,
+  layers,
+  intPercent,
+  setSkillAttack,
+  baseEquipmentSkillAttack,
+  filmSkillAttack,
+  buffCap
+}) => {
+  const rate = 1 + intPercent / 100
+  const currentTier = Math.floor(strength / DRAGON_SCALE.strengthStep)
+  const nextTierPanelInt = (currentTier + 1) * DRAGON_SCALE.strengthStep
+  const nextTierBaseInt = Math.max(0, Math.ceil((nextTierPanelInt - strength) / rate))
+
+  const equipmentSkillAttack = (
+    (1 + baseEquipmentSkillAttack / 100) *
+    (1 + setSkillAttack / 100) *
+    (1 + filmSkillAttack / 100) - 1
+  ) * 100
+  const capSkillAttack = Math.max(0, buffCap - equipmentSkillAttack)
+
+  let capBaseInt = 0
+  let capEquipmentSkillAttack = 0
+  let targetSetSkillAttack = setSkillAttack
+  if (capSkillAttack > 0) {
+    // 装备技攻按乘算处理：当前总技攻因子 × (1 + 新增装备技攻) = buff 上限因子
+    capEquipmentSkillAttack = Math.max(0, (
+      (1 + buffCap / 100) / (1 + equipmentSkillAttack / 100) - 1
+    ) * 100)
+
+    // 固定基础装备与贴膜技攻后，反推达到 buff 上限所需的套装技攻
+    const targetSetFactor = (1 + buffCap / 100) /
+      ((1 + baseEquipmentSkillAttack / 100) * (1 + filmSkillAttack / 100))
+    targetSetSkillAttack = (targetSetFactor - 1) * 100
+
+    const perTierSetSkill = layers * DRAGON_SCALE.perThousand
+    let extraTiers = Math.max(0, Math.ceil((targetSetSkillAttack - setSkillAttack) / perTierSetSkill))
+    let targetStrength = (currentTier + extraTiers) * DRAGON_SCALE.strengthStep
+
+    // 套装技攻会向下取整，按公式校验并补足可能差的一档
+    let guard = 0
+    while (
+      calculateDragonScaleSkillAttack({ strength: targetStrength, layers }).setSkillAttack < targetSetSkillAttack &&
+      guard < 100000
+    ) {
+      extraTiers += 1
+      targetStrength = (currentTier + extraTiers) * DRAGON_SCALE.strengthStep
+      guard += 1
+    }
+    capBaseInt = Math.max(0, Math.ceil((targetStrength - strength) / rate))
+  }
+
+  return {
+    nextTierPanelInt,
+    nextTierBaseInt,
+    capEquipmentSkillAttack,
+    capBaseInt,
+    targetSetSkillAttack
+  }
+}
+
+/**
  * 基础装备技攻 = (1 + 角色站街技攻) / (1 + 技能被动技攻) - 1
- * 装备总技攻加成 = (1 + 基础装备技攻) × (1 + 龙鳞套技攻) × (1 + 进图生效技攻) - 1
+ * 装备总技攻加成 = (1 + 基础装备技攻) × (1 + 龙鳞套技攻) × (1 + 贴膜技攻) - 1
  * 最终技攻 = (1 + 装备总技攻加成) × (1 + 技能被动技攻) - 1
  * 所有输入/输出百分比均按百分数处理。
  */
@@ -128,13 +203,13 @@ export const calculateSkillAttackTotals = ({
   standingSkillAttack,
   passiveSkillAttack,
   dragonScaleSkillAttack,
-  activeSkillAttack = 0
+  filmSkillAttack = 0
 }) => {
   const baseEquipmentSkillAttack = ((1 + standingSkillAttack / 100) / (1 + passiveSkillAttack / 100) - 1) * 100
   const equipmentSkillAttack = (
     (1 + baseEquipmentSkillAttack / 100) *
     (1 + dragonScaleSkillAttack / 100) *
-    (1 + activeSkillAttack / 100) - 1
+    (1 + filmSkillAttack / 100) - 1
   ) * 100
   const finalSkillAttack = (
     (1 + equipmentSkillAttack / 100) *

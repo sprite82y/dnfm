@@ -345,10 +345,10 @@
           <div class="card glass-card border border-secondary-subtle shadow-sm">
             <div class="card-header bg-light text-dark d-flex flex-wrap align-items-center justify-content-between gap-2">
               <h4 class="card-title mb-0">🐉 龙鳞套装技攻计算</h4>
-              <span v-if="hasValidPanelInt" class="small text-muted">当前站街力智：{{ formatNumber(input.panelInt) }}</span>
+              <span v-if="hasValidDragonStrength" class="small text-muted">{{ statChange ? '数据变化后站街力智' : '当前站街力智' }}：{{ formatNumber(dragonStrength) }}</span>
             </div>
             <div class="card-body">
-              <div v-if="!hasValidPanelInt" class="text-center py-4">
+              <div v-if="!hasValidDragonStrength" class="text-center py-4">
                 <div class="fs-4 mb-2">🐉</div>
                 <p class="text-muted mb-0">请先填写上方站街力智</p>
               </div>
@@ -361,6 +361,7 @@
                         {{ tier.grade }}（{{ tier.layers }} 层）
                       </option>
                     </select>
+                    <div class="form-text">默认史诗；选择套装潜能等级后自动同步，也可手动调整</div>
                   </div>
                   <div class="mb-3">
                     <label class="form-label" for="dragonStandingSkill">角色站街技攻</label>
@@ -393,13 +394,26 @@
                       <span class="input-group-text">%</span>
                     </div>
                     <div class="form-text">角色站街技攻必须大于技能被动技攻</div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                      <span class="small text-muted">快速选择：</span>
+                      <button
+                        v-for="value in PASSIVE_SKILL_ATTACK_PRESETS"
+                        :key="value"
+                        type="button"
+                        class="btn btn-sm"
+                        :class="dragonInput.passiveSkillAttack === value ? 'btn-primary' : 'btn-outline-primary'"
+                        @click="dragonInput.passiveSkillAttack = value"
+                      >
+                        {{ value }}%
+                      </button>
+                    </div>
                   </div>
                   <div class="mb-3">
-                    <label class="form-label" for="dragonActiveSkill">进图生效技攻加成</label>
+                    <label class="form-label" for="dragonFilmSkill">贴膜技攻加成</label>
                     <div class="input-group">
                       <input
-                        id="dragonActiveSkill"
-                        v-model.number="dragonInput.activeSkillAttack"
+                        id="dragonFilmSkill"
+                        v-model.number="dragonInput.filmSkillAttack"
                         type="number"
                         min="0"
                         step="0.1"
@@ -408,7 +422,20 @@
                       />
                       <span class="input-group-text">%</span>
                     </div>
-                    <div class="form-text">没有进图生效技攻填 0</div>
+                    <div class="form-text">可多选快捷贴膜，按装备技攻乘算后自动填入，也可手动调整</div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                      <span class="small text-muted">快速选择：</span>
+                      <button
+                        v-for="(value, index) in FILM_SKILL_ATTACK_PRESETS"
+                        :key="index"
+                        type="button"
+                        class="btn btn-sm"
+                        :class="filmPresetSelections[index] ? 'btn-primary' : 'btn-outline-primary'"
+                        @click="toggleFilmPreset(index)"
+                      >
+                        {{ value }}%
+                      </button>
+                    </div>
                   </div>
                   <p v-if="dragonValidationMessage" class="text-danger small mb-0">
                     {{ dragonValidationMessage }}
@@ -419,6 +446,16 @@
                   <p v-if="dragonCapExceeded" class="text-danger small fw-semibold mt-2 mb-0">
                     ⚠️ 装备总技攻加成 {{ formatPercent(dragonTotals.equipmentSkillAttack) }} 已超过{{ dragonTier.grade }}龙鳞套 buff 上限 {{ formatIntegerPercent(dragonCap) }}。
                   </p>
+                  <div v-else-if="dragonProgress" class="alert alert-info py-2 small mt-2 mb-0">
+                    <div>
+                      距离下一档（{{ dragonResult.strengthTier + 1 }} 档）还需
+                      <strong>{{ formatNumber(dragonProgress.nextTierBaseInt) }}</strong> 点基础力智。
+                    </div>
+                    <div class="mt-1">
+                      达到满技攻还需 <strong>{{ formatNumber(dragonProgress.capBaseInt) }}</strong> 点基础力智，
+                      或提升 <strong>{{ formatPercent(dragonProgress.capEquipmentSkillAttack) }}</strong> 装备技攻。
+                    </div>
+                  </div>
                 </div>
                 <div class="col-lg-8">
                   <div v-if="!dragonTotals" class="text-center py-4 text-muted">
@@ -467,28 +504,19 @@
                       </div>
                     </div>
                     <div class="row g-3">
-                      <div class="col-md-6">
+                      <div class="col-12">
                         <div class="h-100 rounded-3 border border-primary-subtle bg-primary-subtle p-3">
                           <div class="small text-primary-emphasis">装备总技攻加成</div>
                           <div class="fs-3 fw-bold text-primary">{{ formatPercentOne(dragonTotals.equipmentSkillAttack) }}</div>
                           <div class="small text-primary-emphasis mt-1">
-                            （1 + {{ formatPercent(dragonTotals.baseEquipmentSkillAttack) }}）×（1 + {{ formatIntegerPercent(dragonResult.setSkillAttack) }}）×（1 + {{ formatPercent(getDragonSkillValue('activeSkillAttack')) }}） - 1
-                          </div>
-                        </div>
-                      </div>
-                      <div class="col-md-6">
-                        <div class="h-100 rounded-3 border border-success-subtle bg-success-subtle p-3">
-                          <div class="small text-success-emphasis">最终技攻</div>
-                          <div class="fs-3 fw-bold text-success">{{ formatPercentOne(dragonTotals.finalSkillAttack) }}</div>
-                          <div class="small text-success-emphasis mt-1">
-                            （1 + 装备总技攻加成）×（1 + 技能被动技攻） - 1
+                            （1 + {{ formatPercent(dragonTotals.baseEquipmentSkillAttack) }}）×（1 + {{ formatIntegerPercent(dragonResult.setSkillAttack) }}）×（1 + {{ formatPercent(getDragonSkillValue('filmSkillAttack')) }}） - 1
                           </div>
                         </div>
                       </div>
                     </div>
                     <div class="small text-muted mt-3">
-                      每层 = {{ DRAGON_SCALE.basePerLayer }}% + floor({{ formatNumber(input.panelInt) }} / {{ DRAGON_SCALE.strengthStep }}) × {{ DRAGON_SCALE.perThousand }}% = {{ formatPercent(dragonResult.perLayer) }}；
-                      套装 = floor({{ dragonInput.layers }} × {{ formatPercent(dragonResult.perLayer) }}) = floor({{ formatPercent(dragonResult.rawSetSkillAttack) }}) = {{ formatIntegerPercent(dragonResult.setSkillAttack) }}。
+                      每层 = {{ DRAGON_SCALE.basePerLayer }}% + floor({{ formatNumber(dragonStrength) }} / {{ DRAGON_SCALE.strengthStep }}) × {{ DRAGON_SCALE.perThousand }}% = {{ formatPercent(dragonResult.perLayer) }}；
+                      套装 = floor({{ dragonTier.layers }} × {{ formatPercent(dragonResult.perLayer) }}) = floor({{ formatPercent(dragonResult.rawSetSkillAttack) }}) = {{ formatIntegerPercent(dragonResult.setSkillAttack) }}。
                     </div>
                   </template>
                 </div>
@@ -736,11 +764,13 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick } from 'vue'
+import { ref, computed, nextTick, watch } from 'vue'
 import PageLayout from '../components/PageLayout.vue'
-import { DRAGON_SCALE, MAGIC_SEAL_STATS, PERCENT_QUICK_GROUPS, STAT_PANEL_DIVISOR } from '../constants/statData'
+import { DRAGON_SCALE, FILM_SKILL_ATTACK_PRESETS, MAGIC_SEAL_STATS, PASSIVE_SKILL_ATTACK_PRESETS, PERCENT_QUICK_GROUPS, STAT_PANEL_DIVISOR } from '../constants/statData'
 import {
+  calculateDragonProgress,
   calculateDragonScaleSkillAttack,
+  calculateEquipmentSkillAttackProduct,
   calculateSkillAttackTotals,
   calculateStatChange,
   calculateStatConversion,
@@ -764,8 +794,22 @@ const createDragonInput = () => ({
   layers: DRAGON_SCALE.tiers[0].layers,
   standingSkillAttack: 0,
   passiveSkillAttack: 0,
-  activeSkillAttack: 0
+  filmSkillAttack: 0
 })
+
+// 贴膜快捷档位：可多选，按装备技攻乘算后填入
+const filmPresetSelections = ref(FILM_SKILL_ATTACK_PRESETS.map(() => false))
+const filmPresetTotal = computed(() => {
+  const selectedValues = FILM_SKILL_ATTACK_PRESETS.filter((_, index) => filmPresetSelections.value[index])
+  return Math.round(calculateEquipmentSkillAttackProduct(selectedValues) * 100 + 1e-8) / 100
+})
+
+const toggleFilmPreset = (index) => {
+  const nextSelections = [...filmPresetSelections.value]
+  nextSelections[index] = !nextSelections[index]
+  filmPresetSelections.value = nextSelections
+  dragonInput.value.filmSkillAttack = filmPresetTotal.value
+}
 
 // 数据变化模拟中的增量，允许负数
 const changeInput = ref({
@@ -813,6 +857,11 @@ const quickSetPotentialGrade = ref(null)
 const quickSetPotentialLevel = ref(null)
 const quickDraftSetPotentialGrade = ref(null)
 const quickDraftSetPotentialLevel = ref(null)
+
+watch(quickSetPotentialGrade, (grade) => {
+  const matchedTier = DRAGON_SCALE.tiers.find(tier => tier.grade === grade)
+  dragonInput.value.layers = matchedTier ? matchedTier.layers : DRAGON_SCALE.tiers[0].layers
+})
 
 // v-model.number 在输入框清空时返回空字符串、输入非法内容时返回原字符串，
 // 因此不能用 !== null 判断，必须显式校验是一个有限数字。
@@ -865,9 +914,86 @@ const result = computed(() => {
   })
 })
 
-// 龙鳞套只需要站街力智，不应被站街物魔攻的填写状态连带阻塞
-const hasValidPanelInt = computed(() => isValidNumber(input.value.panelInt) && input.value.panelInt > 0)
+// 龙鳞套优先使用数据变化模拟后的站街力智；没有模拟结果时回退到主面板输入
+const dragonStrength = computed(() => {
+  if (statChange.value && Number.isFinite(statChange.value.newPanelInt)) {
+    return statChange.value.newPanelInt
+  }
+  return isValidNumber(input.value.panelInt) && input.value.panelInt > 0
+    ? input.value.panelInt
+    : null
+})
 
+const hasValidDragonStrength = computed(() => isValidNumber(dragonStrength.value) && dragonStrength.value > 0)
+
+const dragonIntPercent = computed(() => {
+  return statChange.value ? statChange.value.newIntPercent : input.value.intPercent
+})
+
+const getDragonSkillValue = (key) => {
+  return isBlank(dragonInput.value[key]) ? 0 : dragonInput.value[key]
+}
+
+// 套装等级默认史诗；选择套装潜能等级时自动同步到对应龙鳞档位，同时保留下拉框供手动调整
+const dragonTier = computed(() => {
+  return DRAGON_SCALE.tiers.find(tier => tier.layers === dragonInput.value.layers) || DRAGON_SCALE.tiers[0]
+})
+
+const dragonCap = computed(() => dragonTier.value.buffCap)
+
+const dragonValidationMessage = computed(() => {
+  if (!hasValidDragonStrength.value) return ''
+  const skillFields = [
+    { key: 'standingSkillAttack', label: '角色站街技攻' },
+    { key: 'passiveSkillAttack', label: '技能被动技攻' },
+    { key: 'filmSkillAttack', label: '贴膜技攻加成' }
+  ]
+  for (const { key, label } of skillFields) {
+    const value = dragonInput.value[key]
+    if (!isBlank(value) && (!isValidNumber(value) || value < 0)) {
+      return `${label}需为不小于 0 的数字`
+    }
+  }
+  const standingSkillAttack = getDragonSkillValue('standingSkillAttack')
+  const passiveSkillAttack = getDragonSkillValue('passiveSkillAttack')
+  // 默认两项都为 0 时代表尚未填写技攻，不触发关系校验；一旦填写任一非零值，站街技攻必须严格大于被动技攻
+  if ((standingSkillAttack > 0 || passiveSkillAttack > 0) && standingSkillAttack <= passiveSkillAttack) {
+    return '角色站街技攻必须大于技能被动技攻'
+  }
+  return ''
+})
+
+const dragonResult = computed(() => {
+  if (!hasValidDragonStrength.value || dragonValidationMessage.value) return null
+  return calculateDragonScaleSkillAttack({
+    strength: dragonStrength.value,
+    layers: dragonTier.value.layers
+  })
+})
+
+const dragonTotals = computed(() => {
+  if (!dragonResult.value || dragonValidationMessage.value) return null
+  return calculateSkillAttackTotals({
+    standingSkillAttack: getDragonSkillValue('standingSkillAttack'),
+    passiveSkillAttack: getDragonSkillValue('passiveSkillAttack'),
+    dragonScaleSkillAttack: dragonResult.value.setSkillAttack,
+    filmSkillAttack: getDragonSkillValue('filmSkillAttack')
+  })
+})
+
+const dragonProgress = computed(() => {
+  if (!dragonTotals.value || dragonCapExceeded.value) return null
+  if (dragonTotals.value.equipmentSkillAttack >= dragonCap.value) return null
+  return calculateDragonProgress({
+    strength: dragonStrength.value,
+    layers: dragonTier.value.layers,
+    intPercent: dragonIntPercent.value,
+    setSkillAttack: dragonResult.value.setSkillAttack,
+    baseEquipmentSkillAttack: dragonTotals.value.baseEquipmentSkillAttack,
+    filmSkillAttack: getDragonSkillValue('filmSkillAttack'),
+    buffCap: dragonCap.value
+  })
+})
 const magicSealRecommendation = computed(() => {
   if (!result.value) return null
   return evaluateMagicSealChoice(result.value.equivalentBaseInt)
@@ -928,57 +1054,6 @@ const statChange = computed(() => {
 const changeTone = computed(() => {
   if (!statChange.value || statChange.value.panelAtkDelta === 0) return 'secondary'
   return statChange.value.panelAtkDelta > 0 ? 'success' : 'danger'
-})
-
-const getDragonSkillValue = (key) => {
-  return isBlank(dragonInput.value[key]) ? 0 : dragonInput.value[key]
-}
-
-const dragonTier = computed(() => {
-  return DRAGON_SCALE.tiers.find(tier => tier.layers === dragonInput.value.layers) || null
-})
-
-const dragonCap = computed(() => dragonTier.value?.buffCap ?? 0)
-
-const dragonValidationMessage = computed(() => {
-  if (!hasValidPanelInt.value) return ''
-  if (!dragonTier.value) return '请选择有效的龙鳞套装层数'
-  const skillFields = [
-    { key: 'standingSkillAttack', label: '角色站街技攻' },
-    { key: 'passiveSkillAttack', label: '技能被动技攻' },
-    { key: 'activeSkillAttack', label: '进图生效技攻加成' }
-  ]
-  for (const { key, label } of skillFields) {
-    const value = dragonInput.value[key]
-    if (!isBlank(value) && (!isValidNumber(value) || value < 0)) {
-      return `${label}需为不小于 0 的数字`
-    }
-  }
-  const standingSkillAttack = getDragonSkillValue('standingSkillAttack')
-  const passiveSkillAttack = getDragonSkillValue('passiveSkillAttack')
-  // 默认两项都为 0 时代表尚未填写技攻，不触发关系校验；一旦填写任一非零值，站街技攻必须严格大于被动技攻
-  if ((standingSkillAttack > 0 || passiveSkillAttack > 0) && standingSkillAttack <= passiveSkillAttack) {
-    return '角色站街技攻必须大于技能被动技攻'
-  }
-  return ''
-})
-
-const dragonResult = computed(() => {
-  if (!hasValidPanelInt.value || dragonValidationMessage.value) return null
-  return calculateDragonScaleSkillAttack({
-    strength: input.value.panelInt,
-    layers: dragonInput.value.layers
-  })
-})
-
-const dragonTotals = computed(() => {
-  if (!dragonResult.value || dragonValidationMessage.value || !dragonTier.value) return null
-  return calculateSkillAttackTotals({
-    standingSkillAttack: getDragonSkillValue('standingSkillAttack'),
-    passiveSkillAttack: getDragonSkillValue('passiveSkillAttack'),
-    dragonScaleSkillAttack: dragonResult.value.setSkillAttack,
-    activeSkillAttack: getDragonSkillValue('activeSkillAttack')
-  })
 })
 
 const dragonCapExceeded = computed(() => {
@@ -1317,6 +1392,7 @@ const resetInput = () => {
     deltaAtkPercent: 0
   }
   dragonInput.value = createDragonInput()
+  filmPresetSelections.value = FILM_SKILL_ATTACK_PRESETS.map(() => false)
   changeSaveFeedback.value = ''
   resetQuickSelectionState()
   saveFeedback.value = ''
