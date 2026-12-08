@@ -142,12 +142,12 @@
                   <ul class="list-unstyled small d-flex flex-column gap-2">
                     <li><strong>增伤</strong> = 0.05 + 属强 / 220</li>
                     <li><strong>属强总伤提升</strong> = (1.05 + (属强+属强提升)/220) / (1+增伤) - 1</li>
-                    <li><strong>团武白字1</strong> = 12 × (1 + 增伤)</li>
+                    <li><strong>团武白字1</strong> = {{ GROUP_WEAPON_ELEMENT_WHITE_RATE }} × (1 + 增伤)</li>
                   </ul>
                 </div>
                 <div class="col-md-6">
                   <ul class="list-unstyled small d-flex flex-column gap-2">
-                    <li><strong>团武白字2</strong> = 12 × (1.05 + (属强+属强提升)/220)</li>
+                    <li><strong>团武白字2</strong> = {{ GROUP_WEAPON_ELEMENT_WHITE_RATE }} × (1.05 + (属强+属强提升)/220)</li>
                     <li><strong>白字总伤加成</strong> = (100+基础白字+团武白字2) / (100+基础白字+团武白字1) - 1</li>
                     <li><strong>最终加成</strong> = (1+属强总伤提升) × (1+白字总伤加成) - 1</li>
                   </ul>
@@ -163,6 +163,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import PageLayout from '../components/PageLayout.vue'
+import { GROUP_WEAPON_ELEMENT_WHITE_RATE } from '../constants/damageData'
 
 const inputData = ref({
   currentAttr: null,
@@ -218,8 +219,8 @@ const calculate = () => {
 
   const damageIncrease = 0.05 + currentAttr / 220
   const attrTotalDamageIncrease = (1.05 + (currentAttr + attrIncrease) / 220) / (1 + damageIncrease) - 1
-  const groupWeaponWhite1 = 12 * (1 + damageIncrease)
-  const groupWeaponWhite2 = 12 * (1.05 + (currentAttr + attrIncrease) / 220)
+  const groupWeaponWhite1 = GROUP_WEAPON_ELEMENT_WHITE_RATE * (1 + damageIncrease)
+  const groupWeaponWhite2 = GROUP_WEAPON_ELEMENT_WHITE_RATE * (1.05 + (currentAttr + attrIncrease) / 220)
   const whiteDamageIncrease = (100 + baseWhite + groupWeaponWhite2) / (100 + baseWhite + groupWeaponWhite1) - 1
   const finalIncrease = (1 + attrTotalDamageIncrease) * (1 + whiteDamageIncrease) - 1
 

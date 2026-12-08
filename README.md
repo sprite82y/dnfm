@@ -83,6 +83,7 @@ src/
 │   ├── stoneData.js            # 源石品级、跨品级抽取权重
 │   ├── boxData.js              # 超武盒子掉落物与概率
 │   ├── amplifyData.js          # 增幅成功率、消耗、失败规则
+│   ├── damageData.js           # 团武属强白字提升比率
 │   └── statData.js             # 面板换算常数与百分比快速选择数据
 ├── pages/              # 页面组件
 │   ├── Home.vue                # 首页

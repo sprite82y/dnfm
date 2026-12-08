@@ -13,6 +13,7 @@ import {
   firstDrawProbabilities
 } from '../src/constants/stoneData.js'
 import { BOX_ITEMS, BOX_ITEM_GROUPS, BOX_COUNT_OPTIONS, BOX_STAT_ITEMS } from '../src/constants/boxData.js'
+import { GROUP_WEAPON_ELEMENT_WHITE_RATE } from '../src/constants/damageData.js'
 import {
   AMPLIFY_RULES,
   MAX_LEVEL,
@@ -337,6 +338,12 @@ test('README 的跨品级数值与常量一致，且不把权重写成概率', (
     !readme.includes('不同品级合成概率'),
     'README 不得再把权重表述为「合成概率」'
   )
+})
+
+// ---------- 团武属强 ----------
+
+test('团武属强白字提升比率为 20', () => {
+  assert.equal(GROUP_WEAPON_ELEMENT_WHITE_RATE, 20)
 })
 
 // ---------- 力智 / 物魔攻面板换算 ----------
