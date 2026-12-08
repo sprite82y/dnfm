@@ -62,6 +62,7 @@ const addFilmStats = (target, stats = {}) => {
 export const aggregateFilmStats = (selections = {}) => {
   const totals = createEmptyFilmStats()
   let selectedSlotCount = 0
+  let skillAttackFactor = 1
 
   FILM_SLOTS.forEach(slot => {
     const selection = selections[slot.key]
@@ -69,13 +70,22 @@ export const aggregateFilmStats = (selections = {}) => {
 
     const word1 = slot.word1Options.find(option => option.key === selection.word1)
     const word2 = slot.word2Options.find(option => option.key === selection.word2)
-    if (word1) addFilmStats(totals, word1.stats)
-    if (word2) addFilmStats(totals, word2.stats)
+    if (word1) {
+      addFilmStats(totals, word1.stats)
+      skillAttackFactor *= 1 + (word1.stats.skillAttack || 0) / 100
+    }
+    if (word2) {
+      addFilmStats(totals, word2.stats)
+      skillAttackFactor *= 1 + (word2.stats.skillAttack || 0) / 100
+    }
     if (word1 || word2) selectedSlotCount += 1
   })
 
   return {
     ...totals,
+    // 技攻与其他乘区词条一样按乘算合并，不能直接相加
+    // 保留 6 位小数，避免 1.05 - 1 这类二进制浮点误差
+    skillAttack: Math.round((skillAttackFactor - 1) * 100 * 1e6) / 1e6,
     selectedSlotCount,
     critRateIncrease: totals.critValue / CRIT_VALUE_PER_CRIT_RATE
   }

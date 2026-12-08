@@ -41,11 +41,12 @@
               <div class="card-body text-center py-5">
                 <div class="fs-1 mb-4">💥</div>
                 <h3 class="fs-4 fw-bold text-dark">伤害倍率计算器</h3>
-                <p class="text-muted mt-2">结合站街面板与 75 级贴膜，计算进图面板、伤害倍率与预期伤害</p>
+                <p class="text-muted mt-2">结合站街面板与 75 级贴膜，计算进图面板、伤害倍率与预期伤害，含等效力智与龙鳞套适配分析</p>
                 <div class="mt-4">
                   <span class="badge bg-danger text-white">面板</span>
                   <span class="badge bg-primary text-white">贴膜</span>
                   <span class="badge bg-success text-white">伤害</span>
+                  <span class="badge bg-warning text-dark">分析</span>
                 </div>
               </div>
             </div>

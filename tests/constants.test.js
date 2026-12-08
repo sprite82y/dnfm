@@ -1047,6 +1047,18 @@ test('贴膜词条按已启用部位汇总，未启用部位不计入', () => {
   assert.equal(whiteStats.damageBonus, 2)
 })
 
+test('贴膜词条里的多条技攻按乘算合并', () => {
+  const stats = aggregateFilmStats({
+    weapon: { enabled: true, word1: 'damage', word2: 'skillAttack' },
+    bracelet: { enabled: true, word1: 'damage', word2: 'skillAttack' },
+    earring: { enabled: true, word1: 'damage', word2: 'skillAttack' }
+  })
+
+  // 5% / 2.5% / 2.5% 乘算后约 10.33%，不是相加的 10%
+  assert.ok(Math.abs(stats.skillAttack - (1.05 * 1.025 * 1.025 - 1) * 100) < 1e-9)
+  assert.ok(stats.skillAttack > 10.3 && stats.skillAttack < 10.4)
+})
+
 test('贴膜词条支持单选或取消', () => {
   const single = aggregateFilmStats({
     weapon: { enabled: true, word1: 'damage', word2: null }

@@ -510,6 +510,242 @@
             </template>
           </div>
         </div>
+
+        <div class="card glass-card border border-secondary-subtle shadow-sm mt-4">
+          <div class="card-header bg-light text-dark d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <h4 class="card-title mb-0">📊 分析报告</h4>
+            <span class="small text-muted">基于进图力智 / 进图物魔攻与上方技攻数据</span>
+          </div>
+          <div class="card-body text-secondary">
+            <div v-if="!reportConversion" class="text-center py-4">
+              <div class="fs-4 mb-2">📊</div>
+              <p class="text-muted mb-0">填写完整站街面板（力智、物魔攻、力智%、物魔攻%）后显示分析报告</p>
+            </div>
+            <template v-else>
+              <div class="row g-3 mb-3">
+                <div class="col-sm-6">
+                  <div class="h-100 rounded-3 border border-primary-subtle bg-primary-subtle p-3">
+                    <div class="small text-primary-emphasis mb-1">进图基础力智</div>
+                    <div class="fs-3 fw-bold text-primary">{{ formatNumber(reportConversion.baseInt) }}</div>
+                    <div class="small text-muted mt-2">进图力智 ÷ (1 + 进图力智 {{ formatPercent(reportIntPercent) }})</div>
+                  </div>
+                </div>
+                <div class="col-sm-6">
+                  <div class="h-100 rounded-3 border border-warning-subtle bg-warning-subtle p-3">
+                    <div class="small text-warning-emphasis mb-1">进图基础物魔攻</div>
+                    <div class="fs-3 fw-bold text-warning-emphasis">{{ formatNumber(reportConversion.baseAtk) }}</div>
+                    <div class="small text-muted mt-2">由进图物魔攻与进图力智倒推</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="rounded-3 border border-success-subtle bg-success-subtle p-4 mb-3">
+                <div class="d-flex flex-wrap align-items-baseline gap-2">
+                  <span class="fs-5 fw-semibold text-success-emphasis">1 点基础物魔攻</span>
+                  <span class="fs-4 text-success-emphasis">≈</span>
+                  <span class="fs-1 fw-bold text-success">{{ formatNumber(reportConversion.equivalentBaseInt) }}</span>
+                  <span class="fs-5 fw-semibold text-success-emphasis">点基础力智</span>
+                </div>
+                <p class="mb-0 mt-2 small text-success-emphasis">
+                  按进图基础力智计算；受进图力智 {{ formatPercent(reportIntPercent) }} 加成放大后，折合进图力智
+                  <strong>{{ formatNumber(reportConversion.equivalentPanelInt) }}</strong> 点。
+                </p>
+              </div>
+
+              <div
+                v-if="magicSealRecommendation"
+                class="alert mb-3"
+                :class="magicSealRecommendation.recommended === 'atk' ? 'alert-success' : 'alert-primary'"
+              >
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                  <div class="fw-bold">
+                    🔮 魔法封印推荐：<span class="ms-1">{{ magicSealRecommendation.recommended === 'atk' ? '物魔攻' : '力智' }} +{{ magicSealRecommendation.recommended === 'atk' ? MAGIC_SEAL_STATS.atk : MAGIC_SEAL_STATS.int }}</span>
+                  </div>
+                  <span
+                    class="badge"
+                    :class="magicSealRecommendation.recommended === 'atk' ? 'bg-success' : 'bg-primary'"
+                  >
+                    等效力智 {{ formatNumber(reportConversion.equivalentBaseInt) }} 点
+                  </span>
+                </div>
+                <div class="small mt-2">
+                  进图后 1 点基础物魔攻 ≈ {{ formatNumber(reportConversion.equivalentBaseInt) }} 点基础力智（判定线 {{ MAGIC_SEAL_STATS.int }} ÷ {{ MAGIC_SEAL_STATS.atk }}），物魔攻
+                  +{{ MAGIC_SEAL_STATS.atk }} 约等于 {{ formatNumber(magicSealRecommendation.attackEquivalentInt) }} 点力智，对比力智
+                  +{{ MAGIC_SEAL_STATS.int }}；{{ magicSealRecommendation.recommended === 'atk' ? '物魔攻收益更高，推荐选择物魔攻。' : '力智收益更高，推荐选择力智。' }}
+                </div>
+              </div>
+
+              <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                  <thead class="table-light">
+                    <tr>
+                      <th scope="col">换算明细（进图面板）</th>
+                      <th scope="col" class="text-end">物魔攻提升</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>每 1 点基础物魔攻</td>
+                      <td class="text-end fw-semibold text-success">+{{ formatNumber(reportConversion.panelAtkPerBaseAtk) }}</td>
+                    </tr>
+                    <tr>
+                      <td>每 1 点基础力智</td>
+                      <td class="text-end fw-semibold">+{{ formatNumber(reportConversion.panelAtkPerBaseInt) }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="mt-3 pt-3 border-top small text-muted">
+                <div class="d-flex flex-wrap gap-3">
+                  <span>
+                    进图力智校验：{{ formatNumber(reportConversion.baseInt) }} × (1 + {{ formatPercent(reportIntPercent) }}) =
+                    <span class="text-dark fw-semibold">{{ formatNumber(panelResult.newPanelInt) }}</span>
+                  </span>
+                  <span>
+                    进图物魔攻校验：{{ formatNumber(panelResult.newPanelInt) }} ÷ {{ STAT_PANEL_DIVISOR }} × {{ formatNumber(reportConversion.baseAtk) }} × (1 + {{ formatPercent(reportAtkPercent) }}) =
+                    <span class="text-dark fw-semibold">{{ formatNumber(panelResult.newPanelAtk) }}</span>
+                  </span>
+                </div>
+              </div>
+
+              <hr class="my-4">
+
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <h5 class="fw-bold mb-0">🐉 龙鳞套装适配性</h5>
+                <span class="small text-muted">力智取进图力智，技攻取自上方技攻区与贴膜选择</span>
+              </div>
+              <div class="row g-4">
+                <div class="col-12">
+                  <div class="mb-3">
+                    <label class="form-label" for="dragonLayers">套装等级 / 层数</label>
+                    <select id="dragonLayers" v-model.number="dragonLayers" class="form-select">
+                      <option v-for="tier in DRAGON_SCALE.tiers" :key="tier.grade" :value="tier.layers">
+                        {{ tier.grade }}（{{ tier.layers }} 层）
+                      </option>
+                    </select>
+                    <div class="form-text">
+                      默认与快速选择的套装潜能同等级，可手动调整；每 {{ DRAGON_SCALE.strengthStep }} 点进图力智计一档，零头不计；{{ dragonTier.grade }}龙鳞套 buff 上限 {{ formatIntegerPercent(dragonCap) }}
+                    </div>
+                  </div>
+                  <table class="table table-sm align-middle mb-2">
+                    <tbody>
+                      <tr>
+                        <td>进图力智</td>
+                        <td class="text-end fw-semibold">{{ formatNumber(dragonStrength) }}</td>
+                      </tr>
+                      <tr>
+                        <td>站街技攻</td>
+                        <td class="text-end">{{ formatPercent(valueOrZero(input.standingSkillAttack)) }}</td>
+                      </tr>
+                      <tr>
+                        <td>技能被动技攻</td>
+                        <td class="text-end">{{ formatPercent(valueOrZero(input.passiveSkillAttack)) }}</td>
+                      </tr>
+                      <tr>
+                        <td>贴膜技攻</td>
+                        <td class="text-end">{{ formatPercent(dragonFilmSkillAttack) }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <p class="text-muted small mb-0">
+                    站街技攻与技能被动技攻取自上方「技攻」区，贴膜技攻取自贴膜选择；想把龙鳞套技攻计入最终倍率，可把
+                    {{ dragonResult ? formatIntegerPercent(dragonResult.setSkillAttack) : '—' }}
+                    作为一条额外技攻填入上方技攻区。
+                  </p>
+                </div>
+                <div class="col-12">
+                  <template v-if="dragonResult && dragonTotals">
+                    <div class="row g-3 mb-3">
+                      <div class="col-sm-4">
+                        <div class="h-100 rounded-3 border border-secondary-subtle bg-light p-3">
+                          <div class="small text-muted">千点力智档位</div>
+                          <div class="fs-4 fw-bold text-dark">{{ dragonResult.strengthTier }} 档</div>
+                          <div v-if="dragonProgress" class="text-muted mt-1" style="font-size: 0.75rem;">
+                            距离下一档（{{ dragonResult.strengthTier + 1 }} 档）还需 {{ formatNumber(dragonProgress.nextTierBaseInt) }} 点基础力智
+                          </div>
+                        </div>
+                      </div>
+                      <div class="col-sm-4">
+                        <div class="h-100 rounded-3 border border-primary-subtle bg-primary-subtle p-3">
+                          <div class="small text-primary-emphasis">每层技攻</div>
+                          <div class="fs-4 fw-bold text-primary">{{ formatPercent(dragonResult.perLayer) }}</div>
+                          <div class="small text-primary-emphasis mt-1">
+                            {{ DRAGON_SCALE.basePerLayer }}% + floor({{ formatNumber(dragonStrength) }} / {{ DRAGON_SCALE.strengthStep }}) × {{ DRAGON_SCALE.perThousand }}% = {{ formatPercent(dragonResult.perLayer) }}
+                          </div>
+                        </div>
+                      </div>
+                      <div class="col-sm-4">
+                        <div class="h-100 rounded-3 border border-success-subtle bg-success-subtle p-3">
+                          <div class="small text-success-emphasis">龙鳞套技攻加成</div>
+                          <div class="fs-4 fw-bold text-success">{{ formatIntegerPercent(dragonResult.setSkillAttack) }}</div>
+                          <div class="small text-success-emphasis mt-1">
+                            floor({{ dragonTier.layers }} × {{ formatPercent(dragonResult.perLayer) }}) = {{ formatIntegerPercent(dragonResult.setSkillAttack) }}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                      <div class="col-sm-6">
+                        <div class="h-100 rounded-3 border border-primary-subtle bg-primary-subtle p-3">
+                          <div class="small text-primary-emphasis">基础装备技攻</div>
+                          <div class="fs-4 fw-bold text-primary">{{ formatPercent(dragonTotals.baseEquipmentSkillAttack) }}</div>
+                          <div class="small text-primary-emphasis mt-1">
+                            （1 + {{ formatPercent(valueOrZero(input.standingSkillAttack)) }}）÷（1 + {{ formatPercent(valueOrZero(input.passiveSkillAttack)) }}）− 1
+                          </div>
+                        </div>
+                      </div>
+                      <div class="col-sm-6">
+                        <div
+                          class="h-100 rounded-3 border p-3"
+                          :class="dragonCapExceeded ? 'border-danger-subtle bg-danger-subtle' : 'border-secondary-subtle bg-light'"
+                        >
+                          <div class="small" :class="dragonCapExceeded ? 'text-danger-emphasis' : 'text-muted'">龙鳞套 buff 上限</div>
+                          <div class="fs-4 fw-bold" :class="dragonCapExceeded ? 'text-danger-emphasis' : 'text-dark'">{{ formatIntegerPercent(dragonCap) }}</div>
+                          <div class="small text-muted">{{ dragonTier.grade }}</div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="row g-3">
+                      <div class="col-12">
+                        <div class="h-100 rounded-3 border border-primary-subtle bg-primary-subtle p-3">
+                          <div class="small text-primary-emphasis">装备总技攻加成（含龙鳞套）</div>
+                          <div class="fs-3 fw-bold text-primary">{{ formatPercent(dragonTotals.equipmentSkillAttack) }}</div>
+                          <div class="small text-primary-emphasis mt-1">
+                            （1 + {{ formatPercent(dragonTotals.baseEquipmentSkillAttack) }}）×（1 + {{ formatIntegerPercent(dragonResult.setSkillAttack) }}）×（1 + {{ formatPercent(dragonFilmSkillAttack) }}）− 1
+                          </div>
+                          <div
+                            v-if="dragonCapExceeded && dragonActualSkillAttackGain !== null"
+                            class="small text-danger-emphasis mt-2 pt-2 border-top border-danger-subtle"
+                          >
+                            <div class="fw-semibold">
+                              ⚠️ 已超过{{ dragonTier.grade }}龙鳞套 buff 上限 {{ formatIntegerPercent(dragonCap) }}，超出部分不生效
+                            </div>
+                            <div class="mt-1">
+                              装备总技攻实际按 <strong>{{ formatIntegerPercent(dragonCap) }}</strong> 计（不含龙鳞套时为 {{ formatPercent(dragonEquipmentWithoutSet) }}）
+                            </div>
+                            <div class="mt-1">
+                              龙鳞套实际技攻提升：
+                              <strong>{{ formatPercent(dragonActualSkillAttackGain) }}</strong>
+                              （理论上限 {{ formatIntegerPercent(dragonResult.setSkillAttack) }}）
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <p v-if="dragonProgress" class="text-muted small mt-3 mb-0">
+                      达到满技攻还需 <strong>{{ formatNumber(dragonProgress.capBaseInt) }}</strong> 点基础力智，或提升
+                      <strong>{{ formatPercent(dragonProgress.capEquipmentSkillAttack) }}</strong> 装备技攻。
+                    </p>
+                  </template>
+                  <div v-else class="text-center py-4 text-muted">
+                    进图力智或技攻输入无效，请检查上方站街面板与技攻区
+                  </div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -753,7 +989,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import PageLayout from '../components/PageLayout.vue'
 import FilmQuickSelectModal from '../components/FilmQuickSelectModal.vue'
 import {
@@ -766,7 +1002,14 @@ import {
 import { CRIT_VALUE_PER_CRIT_RATE, FILM_SLOTS } from '../constants/filmData'
 import { calculateDamageDifferenceRate, calculateDamageMultiplier } from '../utils/damageCalculator'
 import { aggregateFilmStats, calculateFilmPanel, createFilmSelections, normalizeFilmSelections } from '../utils/filmCalculator'
-import { BUFF_SKILL_ATTACK_PRESETS, PASSIVE_SKILL_ATTACK_PRESETS } from '../constants/statData'
+import { BUFF_SKILL_ATTACK_PRESETS, DRAGON_SCALE, MAGIC_SEAL_STATS, PASSIVE_SKILL_ATTACK_PRESETS, STAT_PANEL_DIVISOR } from '../constants/statData'
+import {
+  calculateDragonProgress,
+  calculateDragonScaleSkillAttack,
+  calculateSkillAttackTotals,
+  calculateStatConversion,
+  evaluateMagicSealChoice
+} from '../utils/statCalculator'
 import {
   MAX_SAVED_DAMAGE_RECORDS,
   addDamageRecord,
@@ -944,6 +1187,95 @@ const panelIntChangeRate = computed(() => {
   return (panel.newPanelInt - standingInt) / standingInt
 })
 
+// ---------- 分析报告：基于进图面板的等效力智 / 魔法封印 / 换算明细 ----------
+const reportIntPercent = computed(() => valueOrZero(input.value.intPercent) + filmStats.value.intPercent)
+const reportAtkPercent = computed(() => valueOrZero(input.value.atkPercent) + filmStats.value.atkPercent)
+
+// 用进图力智、进图物魔攻与进图百分比倒推进图等效基础值
+const reportConversion = computed(() => {
+  const panel = panelResult.value
+  if (!panel) return null
+  return calculateStatConversion({
+    panelInt: panel.newPanelInt,
+    panelAtk: panel.newPanelAtk,
+    intPercent: reportIntPercent.value,
+    atkPercent: reportAtkPercent.value
+  })
+})
+
+const magicSealRecommendation = computed(() => reportConversion.value
+  ? evaluateMagicSealChoice(reportConversion.value.equivalentBaseInt)
+  : null)
+
+// ---------- 分析报告：龙鳞套装适配性（贴膜技攻取自贴膜选择，不含手填的额外技攻） ----------
+const dragonLayers = ref(DRAGON_SCALE.tiers[0].layers)
+
+// 龙鳞套等级默认跟随快速选择里的套装潜能等级（稀有/神器没有对应档位时退回史诗），
+// 用户在龙鳞下拉框里手动改过的选择会保留，直到套装潜能等级再次变化
+const setPotentialGrade = computed(() => quickSelectState.value?.setPotentialGrade ?? null)
+watch(setPotentialGrade, (grade) => {
+  const matchedTier = DRAGON_SCALE.tiers.find(tier => tier.grade === grade)
+  dragonLayers.value = matchedTier ? matchedTier.layers : DRAGON_SCALE.tiers[0].layers
+}, { flush: 'sync' })
+
+const dragonTier = computed(() => DRAGON_SCALE.tiers.find(tier => tier.layers === dragonLayers.value) || DRAGON_SCALE.tiers[0])
+const dragonCap = computed(() => dragonTier.value.buffCap)
+// 龙鳞套按角色力智成长，这里取进图力智
+const dragonStrength = computed(() => panelResult.value ? panelResult.value.newPanelInt : null)
+// 只取贴膜选择里的技攻，不叠加手填的额外技攻
+const dragonFilmSkillAttack = computed(() => filmStats.value.skillAttack)
+
+const dragonResult = computed(() => {
+  if (!isValidNumber(dragonStrength.value) || dragonStrength.value <= 0) return null
+  return calculateDragonScaleSkillAttack({
+    strength: dragonStrength.value,
+    layers: dragonTier.value.layers
+  })
+})
+
+const dragonTotals = computed(() => {
+  if (!dragonResult.value || !result.value) return null
+  return calculateSkillAttackTotals({
+    standingSkillAttack: valueOrZero(input.value.standingSkillAttack),
+    passiveSkillAttack: valueOrZero(input.value.passiveSkillAttack),
+    dragonScaleSkillAttack: dragonResult.value.setSkillAttack,
+    filmSkillAttack: dragonFilmSkillAttack.value
+  })
+})
+
+const dragonCapExceeded = computed(() => Boolean(dragonTotals.value) &&
+  dragonTotals.value.equipmentSkillAttack > dragonCap.value)
+
+// 不含龙鳞套时的装备技攻 = (1 + 基础装备技攻) × (1 + 贴膜技攻) - 1
+const dragonEquipmentWithoutSet = computed(() => {
+  if (!dragonTotals.value) return null
+  return ((1 + dragonTotals.value.baseEquipmentSkillAttack / 100) *
+    (1 + dragonFilmSkillAttack.value / 100) - 1) * 100
+})
+
+// 超过 buff 上限后按上限截断，龙鳞套实际还能提供多少技攻
+const dragonActualSkillAttackGain = computed(() => {
+  if (!dragonTotals.value || !dragonCapExceeded.value) return null
+  const withoutSetFactor = 1 + dragonEquipmentWithoutSet.value / 100
+  const cappedFactor = 1 + dragonCap.value / 100
+  if (withoutSetFactor <= 0) return null
+  return Math.max(0, (cappedFactor / withoutSetFactor - 1) * 100)
+})
+
+const dragonProgress = computed(() => {
+  if (!dragonTotals.value || dragonCapExceeded.value) return null
+  if (dragonTotals.value.equipmentSkillAttack >= dragonCap.value) return null
+  return calculateDragonProgress({
+    strength: dragonStrength.value,
+    layers: dragonTier.value.layers,
+    intPercent: reportIntPercent.value,
+    setSkillAttack: dragonResult.value.setSkillAttack,
+    baseEquipmentSkillAttack: dragonTotals.value.baseEquipmentSkillAttack,
+    filmSkillAttack: dragonFilmSkillAttack.value,
+    buffCap: dragonCap.value
+  })
+})
+
 const hasValidAttack = computed(() => isValidNumber(input.value.attack) && input.value.attack > 0)
 
 const effectiveAttack = computed(() => {
@@ -1097,9 +1429,13 @@ const factorFormatter = new Intl.NumberFormat('zh-CN', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 3
 })
+const integerPercentFormatter = new Intl.NumberFormat('zh-CN', {
+  maximumFractionDigits: 0
+})
 
 const formatNumber = (value) => numberFormatter.format(value)
 const formatPercent = (value) => `${numberFormatter.format(value)}%`
+const formatIntegerPercent = (value) => `${integerPercentFormatter.format(value)}%`
 const formatSignedPercent = (value) => `${value > 0 ? '+' : ''}${formatPercent(value)}`
 const formatFactor = (value) => factorFormatter.format(value)
 const formatMultiplier = (value) => factorFormatter.format(value)
