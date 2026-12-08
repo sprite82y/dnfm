@@ -663,3 +663,17 @@ test('保存记录保留快速选择快照字段', () => {
 
   assert.deepEqual(next[0].quickSelections, quickSelections)
 })
+
+test('保存记录保留龙鳞套输入快照字段', () => {
+  const dragonInput = {
+    layers: 90,
+    standingSkillAttack: 3422,
+    passiveSkillAttack: 14,
+    filmSkillAttack: 10.32,
+    filmPresetSelections: [true, true, false]
+  }
+  const record = { ...makeStatRecord(0), dragonInput }
+  const next = addStatRecord([], record)
+
+  assert.deepEqual(next[0].dragonInput, dragonInput)
+})

@@ -101,6 +101,8 @@
                   type="button"
                   class="btn btn-primary btn-lg fw-bold"
                   :disabled="!canCalculate"
+                  aria-keyshortcuts="Control+S"
+                  title="快捷键：Ctrl+S"
                   @click="requestSave"
                 >
                   💾 保存当前输入
@@ -768,7 +770,7 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick, watch } from 'vue'
+import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
 import PageLayout from '../components/PageLayout.vue'
 import { DRAGON_SCALE, FILM_SKILL_ATTACK_PRESETS, MAGIC_SEAL_STATS, PASSIVE_SKILL_ATTACK_PRESETS, PERCENT_QUICK_GROUPS, STAT_PANEL_DIVISOR } from '../constants/statData'
 import {
@@ -865,7 +867,7 @@ const quickDraftSetPotentialLevel = ref(null)
 watch(quickSetPotentialGrade, (grade) => {
   const matchedTier = DRAGON_SCALE.tiers.find(tier => tier.grade === grade)
   dragonInput.value.layers = matchedTier ? matchedTier.layers : DRAGON_SCALE.tiers[0].layers
-})
+}, { flush: 'sync' })
 
 // v-model.number 在输入框清空时返回空字符串、输入非法内容时返回原字符串，
 // 因此不能用 !== null 判断，必须显式校验是一个有限数字。
@@ -1254,6 +1256,36 @@ const applyQuickSelectionSnapshot = (snapshot) => {
   quickSetPotentialLevel.value = typeof snapshot.setPotentialLevel === 'string' ? snapshot.setPotentialLevel : null
 }
 
+const createDragonInputSnapshot = () => ({
+  layers: dragonInput.value.layers,
+  standingSkillAttack: dragonInput.value.standingSkillAttack,
+  passiveSkillAttack: dragonInput.value.passiveSkillAttack,
+  filmSkillAttack: dragonInput.value.filmSkillAttack,
+  filmPresetSelections: [...filmPresetSelections.value]
+})
+
+const applyDragonInputSnapshot = (snapshot) => {
+  const defaults = createDragonInput()
+  if (!snapshot || typeof snapshot !== 'object') {
+    dragonInput.value = defaults
+    filmPresetSelections.value = FILM_SKILL_ATTACK_PRESETS.map(() => false)
+    return
+  }
+
+  const validNumber = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0
+  dragonInput.value = {
+    layers: DRAGON_SCALE.tiers.some(tier => tier.layers === snapshot.layers)
+      ? snapshot.layers
+      : defaults.layers,
+    standingSkillAttack: validNumber(snapshot.standingSkillAttack) ? snapshot.standingSkillAttack : 0,
+    passiveSkillAttack: validNumber(snapshot.passiveSkillAttack) ? snapshot.passiveSkillAttack : 0,
+    filmSkillAttack: validNumber(snapshot.filmSkillAttack) ? snapshot.filmSkillAttack : 0
+  }
+  filmPresetSelections.value = FILM_SKILL_ATTACK_PRESETS.map((_, index) => {
+    return Array.isArray(snapshot.filmPresetSelections) && snapshot.filmPresetSelections[index] === true
+  })
+}
+
 const createRecord = (values = input.value) => ({
   id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
   savedAt: Date.now(),
@@ -1261,7 +1293,8 @@ const createRecord = (values = input.value) => ({
   panelAtk: values.panelAtk,
   intPercent: values.intPercent,
   atkPercent: values.atkPercent,
-  quickSelections: createQuickSelectionSnapshot(values)
+  quickSelections: createQuickSelectionSnapshot(values),
+  dragonInput: createDragonInputSnapshot()
 })
 
 const commitRecord = (record) => {
@@ -1285,6 +1318,18 @@ const requestSave = () => {
   }
   commitRecord(record)
 }
+
+const handleSaveShortcut = (event) => {
+  if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return
+  event.preventDefault()
+  if (event.repeat) return
+  // 弹窗打开时不触发后台保存，避免和弹窗操作混在一起
+  if (showQuickSelect.value || showOverwriteConfirm.value || !canCalculate.value) return
+  requestSave()
+}
+
+onMounted(() => window.addEventListener('keydown', handleSaveShortcut))
+onBeforeUnmount(() => window.removeEventListener('keydown', handleSaveShortcut))
 
 const applyConvertedInput = (values) => {
   input.value = {
@@ -1364,6 +1409,7 @@ const importRecord = (record) => {
   }
   changeSaveFeedback.value = ''
   applyQuickSelectionSnapshot(record.quickSelections)
+  applyDragonInputSnapshot(record.dragonInput)
   saveFeedback.value = `已导入 ${formatDateTime(record.savedAt)} 的记录`
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
