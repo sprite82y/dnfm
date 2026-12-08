@@ -13,7 +13,14 @@ import {
   firstDrawProbabilities
 } from '../src/constants/stoneData.js'
 import { BOX_ITEMS, BOX_ITEM_GROUPS, BOX_COUNT_OPTIONS, BOX_STAT_ITEMS } from '../src/constants/boxData.js'
-import { GROUP_WEAPON_ELEMENT_WHITE_RATE } from '../src/constants/damageData.js'
+import {
+  BASE_CRIT_DAMAGE_BONUS_RATE,
+  DAMAGE_SKILL_ATTACK_RATE,
+  ELEMENT_ATTACK_BASE_DAMAGE_RATE,
+  ELEMENT_STRENGTH_PER_100_PERCENT,
+  GROUP_WEAPON_ELEMENT_WHITE_RATE,
+  MAX_CRIT_RATE
+} from '../src/constants/damageData.js'
 import {
   AMPLIFY_RULES,
   MAX_LEVEL,
@@ -33,6 +40,19 @@ import {
   calculateStatConversion,
   evaluateMagicSealChoice
 } from '../src/utils/statCalculator.js'
+import {
+  calculateCritDamageMultiplier,
+  calculateDamageDifferenceRate,
+  calculateDamageMultiplier,
+  calculateElementDamageMultiplier,
+  calculateExpectedDamage,
+  calculateSkillAttackMultiplier
+} from '../src/utils/damageCalculator.js'
+import {
+  MAX_SAVED_DAMAGE_RECORDS,
+  addDamageRecord,
+  normalizeDamageRecords
+} from '../src/utils/damageRecords.js'
 import { MAX_SAVED_STAT_RECORDS, addStatRecord, normalizeStatRecords } from '../src/utils/statRecords.js'
 
 // ---------- 源石 ----------
@@ -676,4 +696,170 @@ test('保存记录保留龙鳞套输入快照字段', () => {
   const next = addStatRecord([], record)
 
   assert.deepEqual(next[0].dragonInput, dragonInput)
+})
+
+// ---------- 伤害倍率计算 ----------
+
+test('伤害倍率的固定数值符合游戏口径', () => {
+  assert.equal(BASE_CRIT_DAMAGE_BONUS_RATE, 50)
+  assert.equal(ELEMENT_ATTACK_BASE_DAMAGE_RATE, 5)
+  assert.equal(ELEMENT_STRENGTH_PER_100_PERCENT, 220)
+  assert.equal(MAX_CRIT_RATE, 100)
+  assert.equal(DAMAGE_SKILL_ATTACK_RATE, 100)
+})
+
+test('有效属强与属性乘区按 1 + 5% + 有效属强/220 计算', () => {
+  const element = calculateElementDamageMultiplier({
+    elementalStrength: 300,
+    elementalResistance: 80
+  })
+  assert.equal(element.effectiveStrength, 220)
+  assert.ok(Math.abs(element.multiplier - 2.05) < 1e-9)
+
+  // 怪物属抗允许为负数（减抗），等效于提高有效属强
+  const negativeResistance = calculateElementDamageMultiplier({
+    elementalStrength: 200,
+    elementalResistance: -20
+  })
+  assert.equal(negativeResistance.effectiveStrength, 220)
+  assert.ok(Math.abs(negativeResistance.multiplier - 2.05) < 1e-9)
+
+  const noElement = calculateElementDamageMultiplier({
+    elementalStrength: 0,
+    elementalResistance: 0
+  })
+  assert.ok(Math.abs(noElement.multiplier - 1.05) < 1e-9)
+})
+
+test('暴击乘区按暴击率与基础 50% 暴伤计算期望值', () => {
+  // 满暴击且面板 +100% 暴伤时，实际暴击伤害为 1 × (1 + 50% + 100%) = 2.5 倍
+  const fullCrit = calculateCritDamageMultiplier({
+    critRate: 100,
+    critDamageBonus: 100
+  })
+  assert.equal(fullCrit.totalCritDamage, 150)
+  assert.equal(fullCrit.multiplier, 2.5)
+
+  const halfCrit = calculateCritDamageMultiplier({
+    critRate: 50,
+    critDamageBonus: 0
+  })
+  assert.equal(halfCrit.totalCritDamage, 50)
+  assert.ok(Math.abs(halfCrit.multiplier - 1.25) < 1e-9)
+})
+
+test('多条技攻按乘算合并', () => {
+  assert.ok(Math.abs(calculateSkillAttackMultiplier([10, 20]) - 1.32) < 1e-9)
+  assert.equal(calculateSkillAttackMultiplier([]), 1)
+})
+
+test('异常伤害作为独立乘区与黄白字乘算', () => {
+  const withoutAbnormal = calculateDamageMultiplier({})
+  const withAbnormal = calculateDamageMultiplier({ abnormalDamage: 30 })
+
+  assert.ok(Math.abs(withAbnormal.abnormalMultiplier - 1.3) < 1e-9)
+  assert.ok(
+    Math.abs(withAbnormal.finalMultiplier / withoutAbnormal.finalMultiplier - 1.3) < 1e-9
+  )
+})
+
+test('伤害倍率汇总黄字、白字、暴击、属性与技攻乘区', () => {
+  const result = calculateDamageMultiplier({
+    yellowDamage: 10,
+    whiteDamage: 20,
+    critRate: 50,
+    critDamageBonus: 100,
+    elementalStrength: 220,
+    elementalResistance: 0,
+    elementalWhite: 20,
+    skillAttackEntries: [10, 20]
+  })
+
+  // 属性乘区 = 1.05 + 220 / 220 = 2.05；属性白字 20% 实际为 41%
+  assert.ok(Math.abs(result.elementMultiplier - 2.05) < 1e-9)
+  assert.ok(Math.abs(result.elementalWhiteDamage - 41) < 1e-9)
+  assert.ok(Math.abs(result.totalWhiteDamage - 61) < 1e-9)
+  assert.ok(Math.abs(result.whiteMultiplier - 1.61) < 1e-9)
+  assert.ok(Math.abs(result.critMultiplier - 1.75) < 1e-9)
+
+  // 1.1 × 1.61 × 1.75 × 2.05 × 1.32
+  assert.ok(Math.abs(result.finalMultiplier - 8.3865705) < 1e-9)
+  assert.ok(Math.abs(result.finalIncrease - 7.3865705) < 1e-9)
+})
+
+test('100% 物魔攻技能预期伤害 = 攻击力 × 最终倍率', () => {
+  const result = calculateExpectedDamage({
+    attack: 1000,
+    yellowDamage: 10,
+    whiteDamage: 20,
+    critRate: 50,
+    critDamageBonus: 100,
+    elementalStrength: 220,
+    elementalResistance: 0,
+    elementalWhite: 20,
+    skillAttackEntries: [10, 20]
+  })
+
+  assert.equal(result.skillDamage, 1000)
+  assert.ok(Math.abs(result.expectedDamage - 8386.5705) < 1e-6)
+})
+
+test('已保存记录与当前预期伤害的比较返回带符号变化率', () => {
+  assert.ok(Math.abs(calculateDamageDifferenceRate(1100, 1000) - 0.1) < 1e-9)
+  assert.ok(Math.abs(calculateDamageDifferenceRate(900, 1000) + 0.1) < 1e-9)
+  assert.equal(calculateDamageDifferenceRate(1000, 1000), 0)
+  assert.equal(calculateDamageDifferenceRate(1000, 0), null)
+  assert.equal(calculateDamageDifferenceRate(null, 1000), null)
+})
+
+const makeDamageRecord = (index) => ({
+  id: `damage-record-${index}`,
+  savedAt: 1000 + index,
+  attack: 3000 + index,
+  yellowDamage: 10,
+  whiteDamage: 20,
+  abnormalDamage: 13,
+  critRate: 50,
+  critDamageBonus: 100,
+  elementalStrength: 220,
+  elementalResistance: 0,
+  elementalWhite: 20,
+  skillAttackEntries: [10, 20]
+})
+
+test('伤害倍率词条记录上限为 20 条，超出后删除最早记录', () => {
+  assert.equal(MAX_SAVED_DAMAGE_RECORDS, 20)
+
+  const records = Array.from({ length: MAX_SAVED_DAMAGE_RECORDS }, (_, i) => makeDamageRecord(i))
+  const next = addDamageRecord(records, makeDamageRecord(20))
+
+  assert.equal(next.length, MAX_SAVED_DAMAGE_RECORDS)
+  assert.equal(next[0].id, 'damage-record-20')
+  assert.ok(!next.some(record => record.id === `damage-record-${MAX_SAVED_DAMAGE_RECORDS - 1}`))
+})
+
+test('异常伤害倍率记录会被过滤', () => {
+  const records = [
+    makeDamageRecord(0),
+    null,
+    { ...makeDamageRecord(1), attack: '3000' },
+    { ...makeDamageRecord(2), yellowDamage: -1 },
+    { ...makeDamageRecord(3), abnormalDamage: -1 },
+    { ...makeDamageRecord(4), skillAttackEntries: [10, Number.NaN] },
+    { ...makeDamageRecord(5), savedAt: 1e308 }
+  ]
+
+  const normalized = normalizeDamageRecords(records)
+  assert.equal(normalized.length, 1)
+  assert.equal(normalized[0].id, 'damage-record-0')
+  assert.equal(normalizeDamageRecords('not-an-array').length, 0)
+})
+
+test('旧版伤害倍率记录缺少异常伤害字段时按 0 兼容', () => {
+  const legacyRecord = { ...makeDamageRecord(0) }
+  delete legacyRecord.abnormalDamage
+
+  const normalized = normalizeDamageRecords([legacyRecord])
+  assert.equal(normalized.length, 1)
+  assert.equal(normalized[0].abnormalDamage, 0)
 })

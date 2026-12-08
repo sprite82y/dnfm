@@ -1,0 +1,68 @@
+// 伤害倍率计算器的输入记录存储。
+// 记录按保存时间倒序排列：第 0 条最新，最后一条最早；最多保留 20 条。
+export const MAX_SAVED_DAMAGE_RECORDS = 20
+
+const STORAGE_KEY = 'dnfm.damageMultiplier.savedRecords'
+
+// ECMAScript Date 支持的最大时间戳，超出后 new Date(...).toISOString() 会抛 RangeError
+const MAX_DATE_TIMESTAMP = 8640000000000000
+
+// 单条记录最多保存多少条技攻，防止异常数据把页面撑爆
+const MAX_SKILL_ATTACK_ENTRIES = 50
+
+const isNonNegativeNumber = (value) => Number.isFinite(value) && value >= 0
+
+// 兼容旧版本保存的记录：新增字段缺失时按 0 处理
+const withRecordDefaults = (record) => ({
+  ...record,
+  abnormalDamage: record.abnormalDamage ?? 0
+})
+
+const isValidRecord = (record) => {
+  return Boolean(record) &&
+    typeof record === 'object' &&
+    typeof record.id === 'string' &&
+    record.id.length > 0 &&
+    Number.isFinite(record.savedAt) &&
+    record.savedAt >= 0 &&
+    record.savedAt <= MAX_DATE_TIMESTAMP &&
+    (record.attack === null || isNonNegativeNumber(record.attack)) &&
+    isNonNegativeNumber(record.yellowDamage) &&
+    isNonNegativeNumber(record.whiteDamage) &&
+    isNonNegativeNumber(record.abnormalDamage ?? 0) &&
+    isNonNegativeNumber(record.critRate) &&
+    isNonNegativeNumber(record.critDamageBonus) &&
+    isNonNegativeNumber(record.elementalStrength) &&
+    Number.isFinite(record.elementalResistance) &&
+    isNonNegativeNumber(record.elementalWhite) &&
+    Array.isArray(record.skillAttackEntries) &&
+    record.skillAttackEntries.length <= MAX_SKILL_ATTACK_ENTRIES &&
+    record.skillAttackEntries.every(isNonNegativeNumber)
+}
+
+export const normalizeDamageRecords = (records) => {
+  if (!Array.isArray(records)) return []
+  return records.filter(isValidRecord).map(withRecordDefaults).slice(0, MAX_SAVED_DAMAGE_RECORDS)
+}
+
+// 新记录插到最前面；超出上限时丢弃数组最后一条（最早保存的记录）
+export const addDamageRecord = (records, record) => {
+  if (!isValidRecord(record)) return normalizeDamageRecords(records)
+  return [withRecordDefaults(record), ...normalizeDamageRecords(records)].slice(0, MAX_SAVED_DAMAGE_RECORDS)
+}
+
+export const loadDamageRecords = () => {
+  try {
+    return normalizeDamageRecords(JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'))
+  } catch {
+    return []
+  }
+}
+
+export const persistDamageRecords = (records) => {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizeDamageRecords(records)))
+  } catch {
+    // localStorage 不可用时保留当前页面内的记录，不影响计算
+  }
+}

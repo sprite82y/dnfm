@@ -30,6 +30,12 @@ const routes = [
     component: () => import('../pages/StatConverter.vue')
   },
   {
+    path: '/damage-multiplier',
+    name: 'DamageMultiplier',
+    meta: { title: '伤害倍率计算器' },
+    component: () => import('../pages/DamageMultiplier.vue')
+  },
+  {
     path: '/box-simulator',
     name: 'BoxSimulator',
     meta: { title: '超武盒子模拟器' },

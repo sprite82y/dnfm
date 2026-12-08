@@ -36,6 +36,23 @@
         </div>
 
         <div class="col-lg-6">
+          <router-link to="/damage-multiplier" class="text-decoration-none">
+            <div class="card glass-card border border-secondary-subtle shadow-sm hover-shadow-lg transition-all cursor-pointer">
+              <div class="card-body text-center py-5">
+                <div class="fs-1 mb-4">💥</div>
+                <h3 class="fs-4 fw-bold text-dark">伤害倍率计算器</h3>
+                <p class="text-muted mt-2">汇总黄字、白字、暴击、属强与技攻，计算技能最终倍率与预期伤害</p>
+                <div class="mt-4">
+                  <span class="badge bg-danger text-white">词条</span>
+                  <span class="badge bg-primary text-white">乘区</span>
+                  <span class="badge bg-success text-white">伤害</span>
+                </div>
+              </div>
+            </div>
+          </router-link>
+        </div>
+
+        <div class="col-lg-6">
           <router-link to="/stat-converter" class="text-decoration-none">
             <div class="card glass-card border border-secondary-subtle shadow-sm hover-shadow-lg transition-all cursor-pointer">
               <div class="card-body text-center py-5">
@@ -105,7 +122,7 @@
                   </ul>
                 </div>
                 <div class="col-md-6">
-                  <h5 class="text-primary mb-2">伤害计算器</h5>
+                  <h5 class="text-primary mb-2">团武属强伤害提升计算</h5>
                   <ul class="list-unstyled small text-muted d-flex flex-column gap-1">
                     <li>• 输入当前属强和提升的属强数值</li>
                     <li>• 设置基础白字数值</li>
@@ -131,6 +148,15 @@
                     <li>• 单独增幅或一键增幅到+10</li>
                     <li>• 失败规则：{{ failureRuleText }}</li>
                     <li>• 统计总消耗、损坏数量和实测成功率</li>
+                  </ul>
+                </div>
+                <div class="col-md-6">
+                  <h5 class="text-primary mb-2">伤害倍率计算器</h5>
+                  <ul class="list-unstyled small text-muted d-flex flex-column gap-1">
+                    <li>• 输入黄字、白字、异常伤害、暴击、属强与属抗、属性白字</li>
+                    <li>• 技攻支持多条记录并按乘算合并</li>
+                    <li>• 汇总各乘区，实时计算最终伤害倍率</li>
+                    <li>• 按 100% 物魔攻技能计算预期伤害，支持保存词条</li>
                   </ul>
                 </div>
                 <div class="col-md-6">
