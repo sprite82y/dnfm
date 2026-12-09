@@ -757,6 +757,7 @@
             <div v-else>
               <p class="small text-muted mb-3">
                 「对比当前预期伤害」以当前页面输入的预期伤害为基准：正数表示该记录更高，负数表示更低。
+                词条概要中与当前页输入不一致的数值会以黄色高亮标出。
               </p>
               <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
@@ -792,13 +793,17 @@
                       </td>
                       <td class="small text-muted">
                         <div>
-                          黄字 {{ formatPercent(record.totals.yellowDamage) }} ｜ 白字 {{ formatPercent(record.totals.whiteDamage) }} ｜ 异常 {{ formatPercent(record.totals.abnormalDamage) }} ｜ 暴击 {{ formatPercent(record.totals.critRate) }} / +{{ formatPercent(record.totals.critDamageBonus) }}
+                          黄字 <span :class="{ 'summary-diff': record.diff.yellowDamage }">{{ formatPercent(record.totals.yellowDamage) }}</span> ｜
+                          白字 <span :class="{ 'summary-diff': record.diff.whiteDamage }">{{ formatPercent(record.totals.whiteDamage) }}</span> ｜
+                          异常 <span :class="{ 'summary-diff': record.diff.abnormalDamage }">{{ formatPercent(record.totals.abnormalDamage) }}</span> ｜
+                          暴击 <span :class="{ 'summary-diff': record.diff.critRate }">{{ formatPercent(record.totals.critRate) }}</span> / +<span :class="{ 'summary-diff': record.diff.critDamageBonus }">{{ formatPercent(record.totals.critDamageBonus) }}</span>
                         </div>
                         <div>
-                          属强 {{ formatNumber(record.totals.elementalStrength) }} / 属抗 {{ formatNumber(record.elementalResistance) }} ｜ 属性白字 {{ formatPercent(record.totals.elementalWhite) }}
+                          属强 <span :class="{ 'summary-diff': record.diff.elementalStrength }">{{ formatNumber(record.totals.elementalStrength) }}</span> / 属抗 <span :class="{ 'summary-diff': record.diff.elementalResistance }">{{ formatNumber(record.elementalResistance) }}</span> ｜
+                          属性白字 <span :class="{ 'summary-diff': record.diff.elementalWhite }">{{ formatPercent(record.totals.elementalWhite) }}</span>
                         </div>
                         <div>
-                          技攻 站街 {{ formatPercent(record.standingSkillAttack) }} / 被动 {{ formatPercent(record.passiveSkillAttack) }} / buff {{ formatPercent(record.buffSkillAttack) }}{{ record.buffSkillAttackActive ? '（计入）' : '（未计入）' }} / 额外 {{ record.extraSkillAttackCount }} 条 ｜ 贴膜 {{ record.filmCount }} 处（黄字/白字/异常/暴击/属强已含贴膜加成）<span v-if="record.customAdjustmentCount > 0"> ｜ 微调 {{ record.customAdjustmentCount }} 项</span>
+                          技攻 站街 <span :class="{ 'summary-diff': record.diff.standingSkillAttack }">{{ formatPercent(record.standingSkillAttack) }}</span> / 被动 <span :class="{ 'summary-diff': record.diff.passiveSkillAttack }">{{ formatPercent(record.passiveSkillAttack) }}</span> / buff <span :class="{ 'summary-diff': record.diff.buffSkillAttack }">{{ formatPercent(record.buffSkillAttack) }}</span><span :class="{ 'summary-diff': record.diff.buffSkillAttackActive }">{{ record.buffSkillAttackActive ? '（计入）' : '（未计入）' }}</span> / 额外 <span :class="{ 'summary-diff': record.diff.extraSkillAttackCount }">{{ record.extraSkillAttackCount }}</span> 条 ｜ 贴膜 <span :class="{ 'summary-diff': record.diff.filmCount }">{{ record.filmCount }}</span> 处（黄字/白字/异常/暴击/属强已含贴膜加成）<span v-if="record.customAdjustmentCount > 0" :class="{ 'summary-diff': record.diff.customAdjustmentCount }"> ｜ 微调 {{ record.customAdjustmentCount }} 项</span>
                         </div>
                       </td>
                       <td class="text-center text-nowrap">
@@ -1221,6 +1226,32 @@ const totalCritDamageBonus = computed(() => valueOrZero(input.value.critDamageBo
 const totalElementalStrength = computed(() => valueOrZero(input.value.elementalStrength) + combinedStats.value.elementalStrength)
 const totalElementalWhite = computed(() => valueOrZero(input.value.elementalWhite) + combinedStats.value.elementalWhite)
 
+// 当前页输入对应的词条概要口径（与保存记录 summary 一致，便于逐项对比）
+const currentSummary = computed(() => ({
+  yellowDamage: totalYellowDamage.value,
+  whiteDamage: totalWhiteDamage.value,
+  abnormalDamage: totalAbnormalDamage.value,
+  critRate: totalCritRate.value,
+  critDamageBonus: totalCritDamageBonus.value,
+  elementalStrength: totalElementalStrength.value,
+  elementalResistance: valueOrZero(input.value.elementalResistance),
+  elementalWhite: totalElementalWhite.value,
+  standingSkillAttack: valueOrZero(input.value.standingSkillAttack),
+  passiveSkillAttack: valueOrZero(input.value.passiveSkillAttack),
+  buffSkillAttack: valueOrZero(input.value.buffSkillAttack),
+  buffSkillAttackActive: input.value.buffSkillAttackActive === true,
+  extraSkillAttackCount: input.value.skillAttackEntries.filter(entry => valueOrZero(entry.value) > 0).length,
+  filmCount: filmStats.value.selectedSlotCount,
+  customAdjustmentCount: CUSTOM_ADJUSTMENT_FIELDS.filter(field => {
+    const value = customAdjustments.value[field.key]
+    return Number.isFinite(value) && value !== 0
+  }).length
+}))
+
+// 按展示文本比较，避免浮点误差导致误判高亮
+const samePercentText = (a, b) => formatPercent(valueOrZero(a)) === formatPercent(valueOrZero(b))
+const sameNumberText = (a, b) => formatNumber(valueOrZero(a)) === formatNumber(valueOrZero(b))
+
 const filmSummaryText = computed(() => {
   const stats = filmStats.value
   if (stats.selectedSlotCount === 0) return '未选择贴膜'
@@ -1356,20 +1387,43 @@ const savedRecordRows = computed(() => savedRecords.value.map(record => {
   const stats = getRecordStats(record)
   const result = getRecordResult(record)
   const recordExpectedDamage = getRecordExpectedDamage(record, result)
+  // 词条概要展示实际参与计算的数值（已叠加贴膜词条与自定义微调）
+  const totals = buildMultiplierInputFromValues(record, stats)
+  const current = currentSummary.value
+  const extraSkillAttackCount = record.skillAttackEntries.filter(value => value > 0).length
+  const filmCount = filmStats.selectedSlotCount
+  const customAdjustmentCount = CUSTOM_ADJUSTMENT_FIELDS.filter(field => {
+    const value = record.customAdjustments?.[field.key]
+    return Number.isFinite(value) && value !== 0
+  }).length
   return {
     ...record,
     result,
-    // 词条概要展示实际参与计算的数值（已叠加贴膜词条与自定义微调）
-    totals: buildMultiplierInputFromValues(record, stats),
+    totals,
     attackValue: getRecordAttack(record),
     expectedDamage: recordExpectedDamage,
     comparisonRate: calculateDamageDifferenceRate(recordExpectedDamage, expectedDamage.value),
-    extraSkillAttackCount: record.skillAttackEntries.filter(value => value > 0).length,
-    filmCount: filmStats.selectedSlotCount,
-    customAdjustmentCount: CUSTOM_ADJUSTMENT_FIELDS.filter(field => {
-      const value = record.customAdjustments?.[field.key]
-      return Number.isFinite(value) && value !== 0
-    }).length
+    extraSkillAttackCount,
+    filmCount,
+    customAdjustmentCount,
+    // 与当前页输入逐项对比，供模板高亮不一致的数值
+    diff: {
+      yellowDamage: !samePercentText(totals.yellowDamage, current.yellowDamage),
+      whiteDamage: !samePercentText(totals.whiteDamage, current.whiteDamage),
+      abnormalDamage: !samePercentText(totals.abnormalDamage, current.abnormalDamage),
+      critRate: !samePercentText(totals.critRate, current.critRate),
+      critDamageBonus: !samePercentText(totals.critDamageBonus, current.critDamageBonus),
+      elementalStrength: !sameNumberText(totals.elementalStrength, current.elementalStrength),
+      elementalResistance: !sameNumberText(totals.elementalResistance, current.elementalResistance),
+      elementalWhite: !samePercentText(totals.elementalWhite, current.elementalWhite),
+      standingSkillAttack: !samePercentText(record.standingSkillAttack, current.standingSkillAttack),
+      passiveSkillAttack: !samePercentText(record.passiveSkillAttack, current.passiveSkillAttack),
+      buffSkillAttack: !samePercentText(record.buffSkillAttack, current.buffSkillAttack),
+      buffSkillAttackActive: (record.buffSkillAttackActive === true) !== current.buffSkillAttackActive,
+      extraSkillAttackCount: extraSkillAttackCount !== current.extraSkillAttackCount,
+      filmCount: filmCount !== current.filmCount,
+      customAdjustmentCount: customAdjustmentCount !== current.customAdjustmentCount
+    }
   }
 }))
 
@@ -1565,3 +1619,14 @@ const resetInput = () => {
   saveFeedback.value = ''
 }
 </script>
+
+<style scoped>
+/* 保存记录词条概要中与当前页输入不一致的数值 */
+.summary-diff {
+  background-color: var(--bs-warning-bg-subtle);
+  color: var(--bs-warning-text-emphasis);
+  font-weight: 600;
+  border-radius: 0.25rem;
+  padding: 0 0.2rem;
+}
+</style>
