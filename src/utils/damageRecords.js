@@ -34,6 +34,9 @@ const withRecordDefaults = (record) => {
       : null,
     quickSelectState: record.quickSelectState && typeof record.quickSelectState === 'object'
       ? record.quickSelectState
+      : null,
+    customAdjustments: record.customAdjustments && typeof record.customAdjustments === 'object'
+      ? record.customAdjustments
       : null
   }
 }
@@ -69,6 +72,7 @@ const isValidRecord = (record) => {
     (record.passiveSkillAttack ?? 0) <= (record.standingSkillAttack ?? 0) &&
     (record.filmSelections === undefined || record.filmSelections === null || typeof record.filmSelections === 'object') &&
     (record.quickSelectState === undefined || record.quickSelectState === null || typeof record.quickSelectState === 'object') &&
+    (record.customAdjustments === undefined || record.customAdjustments === null || typeof record.customAdjustments === 'object') &&
     Array.isArray(record.skillAttackEntries) &&
     record.skillAttackEntries.length <= MAX_SKILL_ATTACK_ENTRIES &&
     record.skillAttackEntries.every(isNonNegativeNumber)

@@ -76,7 +76,7 @@ export const FILM_GROUPS = [
         word1Options: ARMOR_WORD1_OPTIONS,
         word2Options: [
           { key: 'damage', label: '伤害 +5%', stats: { damageBonus: 5 } },
-          { key: 'abnormal', label: '异常伤害 +2.5%', stats: { abnormalDamage: 2.5 } }
+          { key: 'abnormal', label: '异常伤害 +1.8%', stats: { abnormalDamage: 1.8 } }
         ]
       },
       createArmorSlot('pants', '下装'),
@@ -90,7 +90,7 @@ export const FILM_GROUPS = [
     slots: [
       createJewelrySlot('bracelet', '手镯', [
         { key: 'skillAttack', label: '技攻 +2.5%', stats: { skillAttack: 2.5 } },
-        { key: 'abnormal', label: '异常伤害 +2.5%', stats: { abnormalDamage: 2.5 } }
+        { key: 'abnormal', label: '异常伤害 +1.8%', stats: { abnormalDamage: 1.8 } }
       ]),
       createJewelrySlot('necklace', '项链', [
         { key: 'atk7', label: '物魔攻 +7%', stats: { atkPercent: 7 } },
@@ -120,7 +120,7 @@ export const FILM_GROUPS = [
       ]),
       createJewelrySlot('earring', '耳环', [
         { key: 'skillAttack', label: '技攻 +2.5%', stats: { skillAttack: 2.5 } },
-        { key: 'abnormal', label: '异常伤害 +2.5%', stats: { abnormalDamage: 2.5 } }
+        { key: 'abnormal', label: '异常伤害 +1.8%', stats: { abnormalDamage: 1.8 } }
       ])
     ]
   }

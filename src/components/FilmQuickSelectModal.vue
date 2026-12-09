@@ -25,9 +25,12 @@
               <li class="nav-item">
                 <button type="button" class="nav-link" :class="quickTab === 'film' ? 'active' : ''" @click="quickTab = 'film'">75级贴膜</button>
               </li>
+              <li class="nav-item">
+                <button type="button" class="nav-link" :class="quickTab === 'custom' ? 'active' : ''" @click="quickTab = 'custom'">自定义属性微调</button>
+              </li>
             </ul>
 
-            <template v-if="quickTab !== 'film'">
+            <template v-if="quickTab === 'int' || quickTab === 'atk'">
               <p class="small text-muted mb-3">
                 按部位选择，未选择按 0 计算；上衣贴膜 +8% 力智、下装贴膜 +8% 物魔攻可在对应页签勾选。
               </p>
@@ -98,7 +101,7 @@
               </div>
             </template>
 
-            <template v-else>
+            <template v-else-if="quickTab === 'film'">
               <p class="small text-muted mb-3">
                 直接点击方块选择词条，再次点击已选方块可取消；每个部位可分别选择词条1和词条2。贴膜固定属性不在此处填写。
               </p>
@@ -153,15 +156,42 @@
                 </div>
               </div>
             </template>
+
+            <template v-else>
+              <p class="small text-muted mb-3">
+                在快速选择之外补充或扣减属性，默认 0，可填负数；暴击值按 {{ CRIT_VALUE_PER_CRIT_RATE }} 换算暴击率。
+              </p>
+              <div class="row g-3">
+                <div v-for="field in CUSTOM_ADJUSTMENT_FIELDS" :key="field.key" class="col-sm-6 col-lg-3">
+                  <label class="form-label" :for="`damage-custom-${field.key}`">{{ field.label }}</label>
+                  <div class="input-group">
+                    <input
+                      :id="`damage-custom-${field.key}`"
+                      v-model.number="customDraft[field.key]"
+                      type="number"
+                      :step="field.step"
+                      class="form-control"
+                      placeholder="0"
+                    />
+                    <span v-if="field.unit" class="input-group-text">{{ field.unit }}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+                <button type="button" class="btn btn-sm btn-outline-secondary" @click="resetCustomDraft">微调归零</button>
+                <span class="small text-muted">{{ customSummaryText }}</span>
+              </div>
+            </template>
           </div>
           <div class="modal-footer flex-wrap gap-2 justify-content-between">
             <div class="small text-muted">
               <div>当前：力智 {{ formatPercent(props.intPercent) }} ｜ 物魔攻 {{ formatPercent(props.atkPercent) }}</div>
               <div>合计（进图）：力智 {{ formatPercent(quickIntGrand) }} ｜ 物魔攻 {{ formatPercent(quickAtkGrand) }} ｜ 贴膜：{{ quickFilmCount }}/{{ FILM_SLOTS.length }} 处</div>
               <div>
-                其中 力智 = {{ quickIntSource }} {{ formatPercent(quickIntApplied) }} + 贴膜 {{ formatPercent(filmIntPercent) }}
-                ｜ 物魔攻 = {{ quickAtkSource }} {{ formatPercent(quickAtkApplied) }} + 贴膜 {{ formatPercent(filmAtkPercent) }}
+                其中 力智 = {{ quickIntSource }} {{ formatPercent(quickIntApplied) }} + 贴膜 {{ formatPercent(filmIntPercent) }}<span v-if="customIntPercent !== 0"> + 微调 {{ formatSignedPercent(customIntPercent) }}</span>
+                ｜ 物魔攻 = {{ quickAtkSource }} {{ formatPercent(quickAtkApplied) }} + 贴膜 {{ formatPercent(filmAtkPercent) }}<span v-if="customAtkPercent !== 0"> + 微调 {{ formatSignedPercent(customAtkPercent) }}</span>
               </div>
+              <div v-if="customSummaryText">微调：{{ customSummaryText }}</div>
             </div>
             <div class="d-flex flex-wrap gap-2">
               <button type="button" class="btn btn-outline-secondary" @click="resetQuickDraft">清空</button>
@@ -178,9 +208,16 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { FILM_GROUPS, FILM_SLOTS } from '../constants/filmData'
+import { FILM_GROUPS, FILM_SLOTS, CRIT_VALUE_PER_CRIT_RATE } from '../constants/filmData'
+import { CUSTOM_ADJUSTMENT_FIELDS } from '../constants/damageData'
 import { PERCENT_QUICK_GROUPS } from '../constants/statData'
-import { aggregateFilmStats, createFilmSelections, normalizeFilmSelections } from '../utils/filmCalculator'
+import {
+  aggregateFilmStats,
+  createEmptyCustomAdjustments,
+  createFilmSelections,
+  normalizeCustomAdjustments,
+  normalizeFilmSelections
+} from '../utils/filmCalculator'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -188,7 +225,9 @@ const props = defineProps({
   atkPercent: { type: Number, default: 0 },
   filmSelections: { type: Object, required: true },
   // 力智/物魔攻百分比的勾选状态，由页面保存与恢复（保存词条、导入记录）
-  quickState: { type: Object, default: null }
+  quickState: { type: Object, default: null },
+  // 自定义属性微调，同样随记录保存与恢复
+  customAdjustments: { type: Object, default: null }
 })
 const emit = defineEmits(['update:open', 'apply'])
 
@@ -197,6 +236,8 @@ const numberFormatter = new Intl.NumberFormat('zh-CN', {
   maximumFractionDigits: 2
 })
 const formatPercent = (value) => `${numberFormatter.format(value)}%`
+const formatSignedPercent = (value) => `${value > 0 ? '+' : ''}${formatPercent(value)}`
+const formatSignedNumber = (value) => `${value > 0 ? '+' : ''}${numberFormatter.format(value)}`
 
 // 面板计算器原有的贴膜固定加成：上衣贴膜 +8% 力智、下装贴膜 +8% 物魔攻
 const quickGroupLabel = (group) => {
@@ -245,6 +286,7 @@ const quickDraftSelections = ref({
 const quickDraftSetPotentialGrade = ref(null)
 const quickDraftSetPotentialLevel = ref(null)
 const filmDraftSelections = ref(createFilmSelections(false))
+const customDraft = ref(createEmptyCustomAdjustments())
 const quickPercentDirty = ref({ int: false, atk: false, setPotential: false })
 
 const quickGroups = computed(() => quickTab.value === 'film' ? [] : getQuickGroups(quickTab.value))
@@ -274,9 +316,27 @@ const quickIntApplied = computed(() => isPercentDirty('int') ? quickIntTotal.val
 const quickAtkApplied = computed(() => isPercentDirty('atk') ? quickAtkTotal.value : props.atkPercent)
 const quickIntSource = computed(() => isPercentDirty('int') ? '快速选择' : '当前输入')
 const quickAtkSource = computed(() => isPercentDirty('atk') ? '快速选择' : '当前输入')
-// 合计 = 输入框百分比 + 贴膜词条百分比，即进图面板实际使用的力智/物魔攻百分比
-const quickIntGrand = computed(() => quickIntApplied.value + filmIntPercent.value)
-const quickAtkGrand = computed(() => quickAtkApplied.value + filmAtkPercent.value)
+// 合计 = 输入框百分比 + 贴膜词条百分比 + 自定义微调百分比，即进图面板实际使用的力智/物魔攻百分比
+const customIntPercent = computed(() => customDraft.value.intPercent || 0)
+const customAtkPercent = computed(() => customDraft.value.atkPercent || 0)
+const quickIntGrand = computed(() => quickIntApplied.value + filmIntPercent.value + customIntPercent.value)
+const quickAtkGrand = computed(() => quickAtkApplied.value + filmAtkPercent.value + customAtkPercent.value)
+
+// 微调摘要：只列出非 0 项，方便确认改了什么
+const customSummaryText = computed(() => {
+  const parts = CUSTOM_ADJUSTMENT_FIELDS
+    .filter(field => {
+      const value = customDraft.value[field.key]
+      return Number.isFinite(value) && value !== 0
+    })
+    .map(field => {
+      const value = customDraft.value[field.key]
+      return field.unit
+        ? `${field.label} ${formatSignedPercent(value)}`
+        : `${field.label} ${formatSignedNumber(value)}`
+    })
+  return parts.join(' ｜ ')
+})
 
 const quickSetPotentialIncomplete = computed(() => {
   return Boolean(quickDraftSetPotentialGrade.value) &&
@@ -298,6 +358,7 @@ const initialize = () => {
   quickDraftSetPotentialGrade.value = saved.setPotentialGrade ?? null
   quickDraftSetPotentialLevel.value = saved.setPotentialLevel ?? null
   filmDraftSelections.value = normalizeFilmSelections(props.filmSelections)
+  customDraft.value = normalizeCustomAdjustments(props.customAdjustments)
   // 页面还没有手动填写百分比时，应用默认选项应同步到输入框；
   // 已手动填写（或从别处导入）时，只改贴膜不应覆盖用户输入。
   quickPercentDirty.value = {
@@ -385,7 +446,12 @@ const resetQuickDraft = () => {
   quickDraftSetPotentialGrade.value = null
   quickDraftSetPotentialLevel.value = null
   filmDraftSelections.value = createFilmSelections(false)
+  customDraft.value = createEmptyCustomAdjustments()
   quickPercentDirty.value = { int: true, atk: true, setPotential: true }
+}
+
+const resetCustomDraft = () => {
+  customDraft.value = createEmptyCustomAdjustments()
 }
 
 const close = () => emit('update:open', false)
@@ -396,6 +462,8 @@ const apply = () => {
     intPercent: quickIntApplied.value,
     atkPercent: quickAtkApplied.value,
     filmSelections: normalizeFilmSelections(filmDraftSelections.value),
+    // 自定义属性微调，交回页面参与面板与伤害计算
+    customAdjustments: normalizeCustomAdjustments(customDraft.value),
     // 把勾选状态交回页面保存，重新打开弹窗或导入保存记录时恢复
     quickState: {
       int: { ...quickDraftSelections.value.int },

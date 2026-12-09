@@ -43,7 +43,11 @@ import { CRIT_VALUE_PER_CRIT_RATE, FILM_GROUPS, FILM_SLOTS } from '../src/consta
 import {
   aggregateFilmStats,
   calculateFilmPanel,
-  createEmptyFilmStats
+  createCustomStats,
+  createEmptyCustomAdjustments,
+  createEmptyFilmStats,
+  mergeFilmStats,
+  normalizeCustomAdjustments
 } from '../src/utils/filmCalculator.js'
 import {
   calculateDragonProgress,
@@ -906,6 +910,29 @@ test('快速选择的力智/物魔攻勾选状态随记录保存与恢复', () =
   assert.deepEqual(reloaded[0].quickSelectState, quickSelectState)
 })
 
+test('自定义属性微调随记录保存与恢复', () => {
+  const customAdjustments = {
+    flatInt: -120,
+    flatAtk: 13,
+    critValue: 41.4,
+    elementalStrength: 16,
+    damageBonus: 4.5,
+    additionalDamage: -2,
+    intPercent: 3,
+    atkPercent: -1
+  }
+  const records = addDamageRecord([], { ...makeDamageRecord(0), customAdjustments })
+  assert.equal(records.length, 1)
+  assert.deepEqual(records[0].customAdjustments, customAdjustments)
+
+  // 持久化后重新读取仍需保留，缺失时按 null 兼容旧记录
+  const reloaded = normalizeDamageRecords(JSON.parse(JSON.stringify(records)))
+  assert.deepEqual(reloaded[0].customAdjustments, customAdjustments)
+  const legacy = { ...makeDamageRecord(1) }
+  delete legacy.customAdjustments
+  assert.equal(normalizeDamageRecords([legacy])[0].customAdjustments, null)
+})
+
 test('旧版记录中的属性伤害合并进属性白字', () => {
   const legacyRecord = { ...makeDamageRecord(0), elementalDamage: 2 }
   const normalized = normalizeDamageRecords([legacyRecord])
@@ -936,12 +963,15 @@ test('75级贴膜字典覆盖 12 个装备部位', () => {
   assert.deepEqual(byKey.weapon.word1Options[0].stats, { flatInt: 200 })
   assert.deepEqual(byKey.weapon.word2Options.map(option => option.label), ['技攻 +5%', '异常伤害 +5%'])
   assert.deepEqual(byKey.weapon.word2Options[0].stats, { skillAttack: 5 })
-  assert.deepEqual(byKey.top.word2Options.map(option => option.label), ['伤害 +5%', '异常伤害 +2.5%'])
+  assert.deepEqual(byKey.top.word2Options.map(option => option.label), ['伤害 +5%', '异常伤害 +1.8%'])
   assert.deepEqual(byKey.shoulder.word2Options.map(option => option.label), ['力智 +5%', '属性白字 +2%'])
   assert.deepEqual(byKey.shoulder.word2Options[1].stats, { elementalWhite: 2 })
   assert.deepEqual(byKey.necklace.word2Options.map(option => option.label), ['物魔攻 +7%', '物魔攻 +8%', '属强 +16'])
   assert.deepEqual(byKey.ring.word2Options.map(option => option.label), ['附加伤害 +6%', '附加伤害 +7%', '属强 +16'])
-  assert.deepEqual(byKey.bracelet.word2Options.map(option => option.label), ['技攻 +2.5%', '异常伤害 +2.5%'])
+  assert.deepEqual(byKey.bracelet.word2Options.map(option => option.label), ['技攻 +2.5%', '异常伤害 +1.8%'])
+  assert.deepEqual(byKey.bracelet.word2Options[1].stats, { abnormalDamage: 1.8 })
+  assert.deepEqual(byKey.earring.word2Options.map(option => option.label), ['技攻 +2.5%', '异常伤害 +1.8%'])
+  assert.deepEqual(byKey.earring.word2Options[1].stats, { abnormalDamage: 1.8 })
 })
 
 test('贴膜词条按已启用部位汇总，未启用部位不计入', () => {
@@ -957,7 +987,7 @@ test('贴膜词条按已启用部位汇总，未启用部位不计入', () => {
   assert.equal(stats.elementalStrength, 0)
   assert.equal(stats.damageBonus, 12) // 武器10 + 上衣词条1 2
   assert.equal(stats.additionalDamage, 0)
-  assert.equal(stats.abnormalDamage, 2.5)
+  assert.equal(stats.abnormalDamage, 1.8)
   assert.equal(stats.skillAttack, 5)
   assert.ok(Math.abs(stats.critRateIncrease) < 1e-9)
 
@@ -1026,4 +1056,70 @@ test('贴膜固定/百分比属性计算进图力智与物魔攻', () => {
   assert.ok(Math.abs(result.newBaseAtk - 138) < 1e-9)
   const expectedPanelAtk = ((5000 / 1.3 + 200) * 1.35 / 250) * 138 * 1.28
   assert.ok(Math.abs(result.newPanelAtk - expectedPanelAtk) < 1e-9)
+})
+
+// ---------- 自定义属性微调 ----------
+
+test('自定义微调默认全为 0，并允许负数', () => {
+  const empty = createEmptyCustomAdjustments()
+  assert.deepEqual(Object.values(empty), Object.values(empty).map(() => 0))
+  assert.equal(Object.keys(empty).length, 8)
+
+  const normalized = normalizeCustomAdjustments({
+    flatInt: -100,
+    flatAtk: 13.5,
+    critValue: 'abc',
+    elementalStrength: -20,
+    intPercent: 5,
+    damageBonus: -2.5,
+    atkPercent: undefined
+  })
+  assert.equal(normalized.flatInt, -100)
+  assert.equal(normalized.flatAtk, 13.5)
+  assert.equal(normalized.critValue, 0)
+  assert.equal(normalized.elementalStrength, -20)
+  assert.equal(normalized.intPercent, 5)
+  assert.equal(normalized.damageBonus, -2.5)
+  assert.equal(normalized.atkPercent, 0)
+  assert.equal(normalized.additionalDamage, 0)
+
+  assert.deepEqual(normalizeCustomAdjustments(null), empty)
+})
+
+test('自定义微调折算为属性，暴击值按 41.4 换算暴击率', () => {
+  const stats = createCustomStats({
+    flatInt: 100,
+    flatAtk: -10,
+    critValue: 41.4,
+    elementalStrength: 20,
+    damageBonus: 5,
+    additionalDamage: 3,
+    intPercent: 2,
+    atkPercent: -1
+  })
+
+  assert.equal(stats.flatInt, 100)
+  assert.equal(stats.flatAtk, -10)
+  assert.equal(stats.critValue, 41.4)
+  assert.equal(stats.elementalStrength, 20)
+  assert.equal(stats.damageBonus, 5)
+  assert.equal(stats.additionalDamage, 3)
+  assert.equal(stats.intPercent, 2)
+  assert.equal(stats.atkPercent, -1)
+  assert.ok(Math.abs(stats.critRateIncrease - 1) < 1e-9)
+  // 微调不涉及技攻等未开放项
+  assert.equal(stats.skillAttack, 0)
+})
+
+test('贴膜词条与自定义微调按同名字段叠加', () => {
+  const film = aggregateFilmStats({
+    weapon: { enabled: true, word1: 'damage', word2: 'skillAttack' }
+  })
+  const merged = mergeFilmStats(film, createCustomStats({ damageBonus: 5, critValue: 20 }))
+
+  assert.equal(merged.damageBonus, 15)
+  assert.equal(merged.skillAttack, 5)
+  assert.ok(Math.abs(merged.critRateIncrease - 20 / CRIT_VALUE_PER_CRIT_RATE) < 1e-9)
+  // 合并结果不参与贴膜部位计数
+  assert.equal(merged.selectedSlotCount, undefined)
 })

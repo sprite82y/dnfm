@@ -1,4 +1,5 @@
 import { CRIT_VALUE_PER_CRIT_RATE, FILM_SLOTS } from '../constants/filmData'
+import { CUSTOM_ADJUSTMENT_FIELDS } from '../constants/damageData'
 import { calculateStatChange, calculateStatConversion } from './statCalculator'
 
 export const createFilmSelections = (enabled = false) => {
@@ -53,6 +54,55 @@ const addFilmStats = (target, stats = {}) => {
       target[key] += stats[key]
     }
   })
+}
+
+// 自定义属性微调：默认全 0，未填写的项按 0 处理，允许负数
+export const createEmptyCustomAdjustments = () => {
+  const adjustments = {}
+  CUSTOM_ADJUSTMENT_FIELDS.forEach(field => {
+    adjustments[field.key] = 0
+  })
+  return adjustments
+}
+
+export const normalizeCustomAdjustments = (source) => {
+  const adjustments = createEmptyCustomAdjustments()
+  if (!source || typeof source !== 'object') return adjustments
+  CUSTOM_ADJUSTMENT_FIELDS.forEach(field => {
+    const value = source[field.key]
+    if (Number.isFinite(value)) adjustments[field.key] = value
+  })
+  return adjustments
+}
+
+/**
+ * 把自定义微调折算成与贴膜词条同名的属性，便于统一叠加到面板与伤害乘区。
+ * 暴击值按 CRIT_VALUE_PER_CRIT_RATE 换算暴击率。
+ */
+export const createCustomStats = (adjustments) => {
+  const normalized = normalizeCustomAdjustments(adjustments)
+  const stats = createEmptyFilmStats()
+  CUSTOM_ADJUSTMENT_FIELDS.forEach(field => {
+    stats[field.key] = normalized[field.key]
+  })
+  return {
+    ...stats,
+    critRateIncrease: stats.critValue / CRIT_VALUE_PER_CRIT_RATE
+  }
+}
+
+/**
+ * 合并多份属性（贴膜词条 + 自定义微调），同类数值直接相加，暴击率按暴击值重新换算。
+ */
+export const mergeFilmStats = (...sources) => {
+  const merged = createEmptyFilmStats()
+  sources.forEach(source => {
+    if (source) addFilmStats(merged, source)
+  })
+  return {
+    ...merged,
+    critRateIncrease: merged.critValue / CRIT_VALUE_PER_CRIT_RATE
+  }
 }
 
 /**

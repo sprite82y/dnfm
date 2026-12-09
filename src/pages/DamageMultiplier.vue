@@ -100,6 +100,7 @@
               </div>
               <div v-else>填写完整站街面板后，自动计算含贴膜的进图物魔攻与进图力智。</div>
               <div class="mt-1">已选贴膜：<strong>{{ filmStats.selectedSlotCount }}/{{ FILM_SLOTS.length }}</strong> 处<span>（{{ filmSummaryText }}）</span></div>
+              <div v-if="hasCustomAdjustment" class="mt-1">自定义微调：{{ customSummaryText }}</div>
               <div class="mt-1 text-muted">贴膜固定属性已包含在站街面板中，本页只叠加词条1/词条2；CD类、特定技能强化和刷新暂不支持计算。</div>
             </div>
 
@@ -536,39 +537,33 @@
               </div>
 
               <div class="rounded-3 border border-success-subtle bg-success-subtle p-4 mb-3">
-                <div class="d-flex flex-wrap align-items-baseline gap-2">
-                  <span class="fs-5 fw-semibold text-success-emphasis">1 点基础物魔攻</span>
-                  <span class="fs-4 text-success-emphasis">≈</span>
-                  <span class="fs-1 fw-bold text-success">{{ formatNumber(reportConversion.equivalentBaseInt) }}</span>
-                  <span class="fs-5 fw-semibold text-success-emphasis">点基础力智</span>
+                <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2">
+                  <div class="d-flex flex-wrap align-items-baseline gap-2">
+                    <span class="fs-5 fw-semibold text-success-emphasis">1 点基础物魔攻</span>
+                    <span class="fs-4 text-success-emphasis">≈</span>
+                    <span class="fs-1 fw-bold text-success">{{ formatNumber(reportConversion.equivalentBaseInt) }}</span>
+                    <span class="fs-5 fw-semibold text-success-emphasis">点基础力智</span>
+                  </div>
+                  <span
+                    v-if="magicSealRecommendation"
+                    class="badge fs-6"
+                    :class="magicSealRecommendation.recommended === 'atk' ? 'bg-success' : 'bg-primary'"
+                  >
+                    🔮 魔法封印推荐：{{ magicSealRecommendation.recommended === 'atk' ? '物魔攻' : '力智' }} +{{ magicSealRecommendation.recommended === 'atk' ? MAGIC_SEAL_STATS.atk : MAGIC_SEAL_STATS.int }}
+                  </span>
                 </div>
                 <p class="mb-0 mt-2 small text-success-emphasis">
                   按进图基础力智计算；受进图力智 {{ formatPercent(reportIntPercent) }} 加成放大后，折合进图力智
                   <strong>{{ formatNumber(reportConversion.equivalentPanelInt) }}</strong> 点。
+                  <template v-if="magicSealRecommendation">
+                    判定线 {{ MAGIC_SEAL_STATS.int }} ÷ {{ MAGIC_SEAL_STATS.atk }}，物魔攻
+                    +{{ MAGIC_SEAL_STATS.atk }} 约等于 {{ formatNumber(magicSealRecommendation.attackEquivalentInt) }} 点力智，对比力智
+                    +{{ MAGIC_SEAL_STATS.int }}；{{ magicSealRecommendation.recommended === 'atk' ? '物魔攻收益更高，推荐选择物魔攻。' : '力智收益更高，推荐选择力智。' }}
+                  </template>
                 </p>
-              </div>
-
-              <div
-                v-if="magicSealRecommendation"
-                class="alert mb-3"
-                :class="magicSealRecommendation.recommended === 'atk' ? 'alert-success' : 'alert-primary'"
-              >
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                  <div class="fw-bold">
-                    🔮 魔法封印推荐：<span class="ms-1">{{ magicSealRecommendation.recommended === 'atk' ? '物魔攻' : '力智' }} +{{ magicSealRecommendation.recommended === 'atk' ? MAGIC_SEAL_STATS.atk : MAGIC_SEAL_STATS.int }}</span>
-                  </div>
-                  <span
-                    class="badge"
-                    :class="magicSealRecommendation.recommended === 'atk' ? 'bg-success' : 'bg-primary'"
-                  >
-                    等效力智 {{ formatNumber(reportConversion.equivalentBaseInt) }} 点
-                  </span>
-                </div>
-                <div class="small mt-2">
-                  进图后 1 点基础物魔攻 ≈ {{ formatNumber(reportConversion.equivalentBaseInt) }} 点基础力智（判定线 {{ MAGIC_SEAL_STATS.int }} ÷ {{ MAGIC_SEAL_STATS.atk }}），物魔攻
-                  +{{ MAGIC_SEAL_STATS.atk }} 约等于 {{ formatNumber(magicSealRecommendation.attackEquivalentInt) }} 点力智，对比力智
-                  +{{ MAGIC_SEAL_STATS.int }}；{{ magicSealRecommendation.recommended === 'atk' ? '物魔攻收益更高，推荐选择物魔攻。' : '力智收益更高，推荐选择力智。' }}
-                </div>
+                <p class="mb-0 mt-1 small text-success-emphasis">
+                  备注：如果穿的龙鳞套，可以适当调整到千点力智档位，增加每层技攻数值或物魔攻。
+                </p>
               </div>
 
               <div class="table-responsive">
@@ -681,8 +676,8 @@
                         </div>
                       </div>
                     </div>
-                    <div class="row g-3 mb-3">
-                      <div class="col-sm-6">
+                    <div class="row g-3">
+                      <div class="col-md-6">
                         <div class="h-100 rounded-3 border border-primary-subtle bg-primary-subtle p-3">
                           <div class="small text-primary-emphasis">基础装备技攻</div>
                           <div class="fs-4 fw-bold text-primary">{{ formatPercent(dragonTotals.baseEquipmentSkillAttack) }}</div>
@@ -691,19 +686,7 @@
                           </div>
                         </div>
                       </div>
-                      <div class="col-sm-6">
-                        <div
-                          class="h-100 rounded-3 border p-3"
-                          :class="dragonCapExceeded ? 'border-danger-subtle bg-danger-subtle' : 'border-secondary-subtle bg-light'"
-                        >
-                          <div class="small" :class="dragonCapExceeded ? 'text-danger-emphasis' : 'text-muted'">龙鳞套 buff 上限</div>
-                          <div class="fs-4 fw-bold" :class="dragonCapExceeded ? 'text-danger-emphasis' : 'text-dark'">{{ formatIntegerPercent(dragonCap) }}</div>
-                          <div class="small text-muted">{{ dragonTier.grade }}</div>
-                        </div>
-                      </div>
-                    </div>
-                    <div class="row g-3">
-                      <div class="col-12">
+                      <div class="col-md-6">
                         <div class="h-100 rounded-3 border border-primary-subtle bg-primary-subtle p-3">
                           <div class="small text-primary-emphasis">装备总技攻加成（含龙鳞套）</div>
                           <div class="fs-3 fw-bold text-primary">{{ formatPercent(dragonTotals.equipmentSkillAttack) }}</div>
@@ -815,7 +798,7 @@
                           属强 {{ formatNumber(record.totals.elementalStrength) }} / 属抗 {{ formatNumber(record.elementalResistance) }} ｜ 属性白字 {{ formatPercent(record.totals.elementalWhite) }}
                         </div>
                         <div>
-                          技攻 站街 {{ formatPercent(record.standingSkillAttack) }} / 被动 {{ formatPercent(record.passiveSkillAttack) }} / buff {{ formatPercent(record.buffSkillAttack) }}{{ record.buffSkillAttackActive ? '（计入）' : '（未计入）' }} / 额外 {{ record.extraSkillAttackCount }} 条 ｜ 贴膜 {{ record.filmCount }} 处（黄字/白字/异常/暴击/属强已含贴膜加成）
+                          技攻 站街 {{ formatPercent(record.standingSkillAttack) }} / 被动 {{ formatPercent(record.passiveSkillAttack) }} / buff {{ formatPercent(record.buffSkillAttack) }}{{ record.buffSkillAttackActive ? '（计入）' : '（未计入）' }} / 额外 {{ record.extraSkillAttackCount }} 条 ｜ 贴膜 {{ record.filmCount }} 处（黄字/白字/异常/暴击/属强已含贴膜加成）<span v-if="record.customAdjustmentCount > 0"> ｜ 微调 {{ record.customAdjustmentCount }} 项</span>
                         </div>
                       </td>
                       <td class="text-center text-nowrap">
@@ -916,6 +899,7 @@
         :atk-percent="valueOrZero(input.atkPercent)"
         :film-selections="filmSelections"
         :quick-state="quickSelectState"
+        :custom-adjustments="customAdjustments"
         @apply="applyFilmQuickSelect"
       />
     </template>
@@ -928,6 +912,7 @@ import PageLayout from '../components/PageLayout.vue'
 import FilmQuickSelectModal from '../components/FilmQuickSelectModal.vue'
 import {
   BASE_CRIT_DAMAGE_BONUS_RATE,
+  CUSTOM_ADJUSTMENT_FIELDS,
   DAMAGE_SKILL_ATTACK_RATE,
   ELEMENT_ATTACK_BASE_DAMAGE_RATE,
   ELEMENT_STRENGTH_PER_100_PERCENT,
@@ -935,7 +920,7 @@ import {
 } from '../constants/damageData'
 import { CRIT_VALUE_PER_CRIT_RATE, FILM_SLOTS } from '../constants/filmData'
 import { calculateDamageDifferenceRate, calculateDamageMultiplier } from '../utils/damageCalculator'
-import { aggregateFilmStats, calculateFilmPanel, createFilmSelections, normalizeFilmSelections } from '../utils/filmCalculator'
+import { aggregateFilmStats, calculateFilmPanel, createCustomStats, createEmptyCustomAdjustments, createFilmSelections, mergeFilmStats, normalizeCustomAdjustments, normalizeFilmSelections } from '../utils/filmCalculator'
 import { BUFF_SKILL_ATTACK_PRESETS, DRAGON_SCALE, MAGIC_SEAL_STATS, PASSIVE_SKILL_ATTACK_PRESETS, STAT_PANEL_DIVISOR } from '../constants/statData'
 import {
   calculateDragonProgress,
@@ -982,6 +967,11 @@ const createEmptyInput = () => ({
 const input = ref(createEmptyInput())
 const filmSelections = ref(createFilmSelections(false))
 const filmStats = computed(() => aggregateFilmStats(filmSelections.value))
+// 快速选择里的自定义属性微调：补充/扣减暴击值、力智、物魔攻、属强与部分词条
+const customAdjustments = ref(createEmptyCustomAdjustments())
+const customStats = computed(() => createCustomStats(customAdjustments.value))
+// 贴膜词条 + 自定义微调，统一参与面板与伤害计算
+const combinedStats = computed(() => mergeFilmStats(filmStats.value, customStats.value))
 const showFilmQuickSelect = ref(false)
 // 快速选择里力智/物魔攻百分比的勾选状态：随保存记录一起保存，导入时恢复
 const quickSelectState = ref(null)
@@ -1066,7 +1056,7 @@ const buildMultiplierInputFromValues = (values, stats) => ({
   ]
 })
 
-const multiplierInput = computed(() => buildMultiplierInputFromValues(input.value, filmStats.value))
+const multiplierInput = computed(() => buildMultiplierInputFromValues(input.value, combinedStats.value))
 
 // 站街面板：4 项都有效时按贴膜词条计算进图面板
 const panelInputComplete = computed(() => {
@@ -1100,7 +1090,7 @@ const panelResult = computed(() => {
     panelAtk: input.value.panelAtk,
     intPercent: input.value.intPercent,
     atkPercent: input.value.atkPercent,
-    filmStats: filmStats.value
+    filmStats: combinedStats.value
   })
 })
 
@@ -1118,8 +1108,8 @@ const panelIntChangeRate = computed(() => {
 })
 
 // ---------- 分析报告：基于进图面板的等效力智 / 魔法封印 / 换算明细 ----------
-const reportIntPercent = computed(() => valueOrZero(input.value.intPercent) + filmStats.value.intPercent)
-const reportAtkPercent = computed(() => valueOrZero(input.value.atkPercent) + filmStats.value.atkPercent)
+const reportIntPercent = computed(() => valueOrZero(input.value.intPercent) + combinedStats.value.intPercent)
+const reportAtkPercent = computed(() => valueOrZero(input.value.atkPercent) + combinedStats.value.atkPercent)
 
 // 用进图力智、进图物魔攻与进图百分比倒推进图等效基础值
 const reportConversion = computed(() => {
@@ -1223,13 +1213,13 @@ const expectedDamage = computed(() => {
   return skillDamage.value * result.value.finalMultiplier
 })
 
-const totalYellowDamage = computed(() => valueOrZero(input.value.yellowDamage) + filmStats.value.damageBonus)
-const totalWhiteDamage = computed(() => valueOrZero(input.value.whiteDamage) + filmStats.value.additionalDamage)
-const totalAbnormalDamage = computed(() => valueOrZero(input.value.abnormalDamage) + filmStats.value.abnormalDamage)
-const totalCritRate = computed(() => Math.min(MAX_CRIT_RATE, valueOrZero(input.value.critRate) + filmStats.value.critRateIncrease))
-const totalCritDamageBonus = computed(() => valueOrZero(input.value.critDamageBonus) + filmStats.value.critDamageBonus)
-const totalElementalStrength = computed(() => valueOrZero(input.value.elementalStrength) + filmStats.value.elementalStrength)
-const totalElementalWhite = computed(() => valueOrZero(input.value.elementalWhite) + filmStats.value.elementalWhite)
+const totalYellowDamage = computed(() => valueOrZero(input.value.yellowDamage) + combinedStats.value.damageBonus)
+const totalWhiteDamage = computed(() => valueOrZero(input.value.whiteDamage) + combinedStats.value.additionalDamage)
+const totalAbnormalDamage = computed(() => valueOrZero(input.value.abnormalDamage) + combinedStats.value.abnormalDamage)
+const totalCritRate = computed(() => Math.min(MAX_CRIT_RATE, valueOrZero(input.value.critRate) + combinedStats.value.critRateIncrease))
+const totalCritDamageBonus = computed(() => valueOrZero(input.value.critDamageBonus) + combinedStats.value.critDamageBonus)
+const totalElementalStrength = computed(() => valueOrZero(input.value.elementalStrength) + combinedStats.value.elementalStrength)
+const totalElementalWhite = computed(() => valueOrZero(input.value.elementalWhite) + combinedStats.value.elementalWhite)
 
 const filmSummaryText = computed(() => {
   const stats = filmStats.value
@@ -1252,10 +1242,32 @@ const filmSummaryText = computed(() => {
   return parts.join(' ｜ ')
 })
 
+// 自定义微调摘要（只列非 0 项）
+const hasCustomAdjustment = computed(() => CUSTOM_ADJUSTMENT_FIELDS.some(field => {
+  const value = customAdjustments.value[field.key]
+  return Number.isFinite(value) && value !== 0
+}))
+
+const customSummaryText = computed(() => {
+  const parts = CUSTOM_ADJUSTMENT_FIELDS
+    .filter(field => {
+      const value = customAdjustments.value[field.key]
+      return Number.isFinite(value) && value !== 0
+    })
+    .map(field => {
+      const value = customAdjustments.value[field.key]
+      const formatted = field.unit
+        ? `${value > 0 ? '+' : ''}${formatPercent(value)}`
+        : `${value > 0 ? '+' : ''}${formatNumber(value)}`
+      return `${field.label} ${formatted}`
+    })
+  return parts.join(' ｜ ')
+})
+
 const whiteDetail = computed(() => {
   if (!result.value) return ''
   const parts = []
-  if (totalWhiteDamage.value > 0) {
+  if (totalWhiteDamage.value !== 0) {
     parts.push(`白字 ${formatPercent(totalWhiteDamage.value)}`)
   }
   if (totalElementalWhite.value > 0) {
@@ -1293,6 +1305,7 @@ const hasAnyInput = computed(() => {
   if ([input.value.panelInt, input.value.panelAtk].some(value => !isBlank(value))) return true
   if (percentFields.some(({ key }) => !isBlank(input.value[key]) && input.value[key] !== 0)) return true
   if (filmStats.value.selectedSlotCount > 0) return true
+  if (hasCustomAdjustment.value) return true
   return input.value.skillAttackEntries.some(entry => !isBlank(entry.value) && entry.value !== 0)
 })
 
@@ -1301,6 +1314,10 @@ const canSave = computed(() => Boolean(result.value) && hasAnyInput.value)
 const oldestSavedRecord = computed(() => savedRecords.value[savedRecords.value.length - 1] || null)
 
 const getRecordFilmStats = (record) => aggregateFilmStats(record.filmSelections || {})
+const getRecordStats = (record) => mergeFilmStats(
+  getRecordFilmStats(record),
+  createCustomStats(record.customAdjustments)
+)
 
 const getRecordPanel = (record) => {
   if (!isValidNumber(record.panelInt) || record.panelInt <= 0 ||
@@ -1314,12 +1331,12 @@ const getRecordPanel = (record) => {
     panelAtk: record.panelAtk,
     intPercent: record.intPercent,
     atkPercent: record.atkPercent,
-    filmStats: getRecordFilmStats(record)
+    filmStats: getRecordStats(record)
   })
 }
 
 const getRecordResult = (record) => {
-  return calculateDamageMultiplier(buildMultiplierInputFromValues(record, getRecordFilmStats(record)))
+  return calculateDamageMultiplier(buildMultiplierInputFromValues(record, getRecordStats(record)))
 }
 
 const getRecordAttack = (record) => {
@@ -1336,18 +1353,23 @@ const getRecordExpectedDamage = (record, result) => {
 
 const savedRecordRows = computed(() => savedRecords.value.map(record => {
   const filmStats = getRecordFilmStats(record)
+  const stats = getRecordStats(record)
   const result = getRecordResult(record)
   const recordExpectedDamage = getRecordExpectedDamage(record, result)
   return {
     ...record,
     result,
-    // 词条概要展示实际参与计算的数值（已叠加贴膜词条）
-    totals: buildMultiplierInputFromValues(record, filmStats),
+    // 词条概要展示实际参与计算的数值（已叠加贴膜词条与自定义微调）
+    totals: buildMultiplierInputFromValues(record, stats),
     attackValue: getRecordAttack(record),
     expectedDamage: recordExpectedDamage,
     comparisonRate: calculateDamageDifferenceRate(recordExpectedDamage, expectedDamage.value),
     extraSkillAttackCount: record.skillAttackEntries.filter(value => value > 0).length,
-    filmCount: filmStats.selectedSlotCount
+    filmCount: filmStats.selectedSlotCount,
+    customAdjustmentCount: CUSTOM_ADJUSTMENT_FIELDS.filter(field => {
+      const value = record.customAdjustments?.[field.key]
+      return Number.isFinite(value) && value !== 0
+    }).length
   }
 }))
 
@@ -1429,7 +1451,8 @@ const createRecord = () => ({
   buffSkillAttackActive: input.value.buffSkillAttackActive,
   skillAttackEntries: input.value.skillAttackEntries.map(entry => valueOrZero(entry.value)),
   filmSelections: JSON.parse(JSON.stringify(filmSelections.value)),
-  quickSelectState: quickSelectState.value ? JSON.parse(JSON.stringify(quickSelectState.value)) : null
+  quickSelectState: quickSelectState.value ? JSON.parse(JSON.stringify(quickSelectState.value)) : null,
+  customAdjustments: { ...customAdjustments.value }
 })
 
 const commitRecord = (record) => {
@@ -1447,6 +1470,7 @@ const applyFilmQuickSelect = (payload) => {
   input.value.atkPercent = payload.atkPercent
   filmSelections.value = normalizeFilmSelections(payload.filmSelections)
   quickSelectState.value = payload.quickState || null
+  customAdjustments.value = normalizeCustomAdjustments(payload.customAdjustments)
 }
 
 const requestSave = () => {
@@ -1498,6 +1522,7 @@ const applyRecord = (record) => {
   quickSelectState.value = record.quickSelectState && typeof record.quickSelectState === 'object'
     ? record.quickSelectState
     : null
+  customAdjustments.value = normalizeCustomAdjustments(record.customAdjustments)
 }
 
 const importRecord = (record) => {
@@ -1536,6 +1561,7 @@ const resetInput = () => {
   input.value = createEmptyInput()
   filmSelections.value = createFilmSelections(false)
   quickSelectState.value = null
+  customAdjustments.value = createEmptyCustomAdjustments()
   saveFeedback.value = ''
 }
 </script>
