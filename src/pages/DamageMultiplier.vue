@@ -57,35 +57,45 @@
                 </div>
               </div>
               <div v-if="classBranch" class="rounded-3 border border-secondary-subtle bg-light p-2 mt-2 small">
-                <div class="fw-semibold mb-1">
-                  被动技能
-                  <span class="text-muted fw-normal">（暴击/暴伤/技攻面板已含；力智%、物魔攻% 需并入站街总百分比）</span>
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="fw-semibold">被动技能</span>
+                  <button
+                    v-if="classPassiveSkills.length || classActiveSkills.length"
+                    type="button"
+                    class="btn btn-sm btn-link p-0 text-decoration-none"
+                    @click="showSkillDetails = !showSkillDetails"
+                  >
+                    {{ showSkillDetails ? '简要' : '详情' }}
+                  </button>
                 </div>
                 <template v-if="classPassiveSkills.length">
-                  <div v-for="skill in classPassiveSkills" :key="skill.key" class="d-flex justify-content-between gap-2">
-                    <span>{{ skill.label }}</span>
-                    <span class="text-muted text-end">{{ formatSkillStats(skill.stats) }}</span>
-                  </div>
+                  <template v-if="showSkillDetails">
+                    <div class="text-muted fw-normal mb-1">（暴击/暴伤/技攻面板已含；力智%、物魔攻% 需并入站街总百分比）</div>
+                    <div v-for="skill in classPassiveSkills" :key="skill.key" class="d-flex justify-content-between gap-2">
+                      <span>{{ skill.label }}</span>
+                      <span class="text-muted text-end">{{ formatSkillStats(skill.stats) }}</span>
+                    </div>
+                  </template>
                   <div class="text-muted mt-1">被动合计：{{ formatSkillStats(classPassiveStats) }}</div>
                 </template>
                 <div v-else class="text-muted">被动技能数据待补充</div>
 
-                <div class="fw-semibold mt-2 mb-1">
-                  主动技能
-                  <span class="text-muted fw-normal">（进图后生效，勾选计入）</span>
-                </div>
+                <div class="fw-semibold mt-2 mb-1">主动技能</div>
                 <template v-if="classActiveSkills.length">
-                  <div v-for="skill in classActiveSkills" :key="skill.key" class="form-check">
-                    <input
-                      :id="`class-active-${skill.key}`"
-                      v-model="classActiveToggles[skill.key]"
-                      class="form-check-input"
-                      type="checkbox"
-                    />
-                    <label class="form-check-label" :for="`class-active-${skill.key}`">
-                      {{ skill.label }} <span class="text-muted">{{ formatSkillStats(skill.stats) }}</span>
-                    </label>
-                  </div>
+                  <template v-if="showSkillDetails">
+                    <div class="text-muted fw-normal mb-1">（进图后生效，勾选计入）</div>
+                    <div v-for="skill in classActiveSkills" :key="skill.key" class="form-check">
+                      <input
+                        :id="`class-active-${skill.key}`"
+                        v-model="classActiveToggles[skill.key]"
+                        class="form-check-input"
+                        type="checkbox"
+                      />
+                      <label class="form-check-label" :for="`class-active-${skill.key}`">
+                        {{ skill.label }} <span class="text-muted">{{ formatSkillStats(skill.stats) }}</span>
+                      </label>
+                    </div>
+                  </template>
                   <div class="text-muted mt-1">主动合计（已勾选）：{{ formatSkillStats(classActiveStats) }}</div>
                 </template>
                 <div v-else class="text-muted">主动技能数据待补充</div>
@@ -517,7 +527,6 @@
                       <th scope="col">乘区</th>
                       <th scope="col">输入条件</th>
                       <th scope="col" class="text-end">乘区系数</th>
-                      <th scope="col" class="text-end">提升</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -525,19 +534,16 @@
                       <td><span class="badge bg-danger-subtle text-danger-emphasis">黄字</span></td>
                       <td class="small text-muted">伤害 +{{ formatPercent(totalYellowDamage) }}</td>
                       <td class="text-end fw-semibold">×{{ formatFactor(result.yellowMultiplier) }}</td>
-                      <td class="text-end text-success">+{{ formatPercent((result.yellowMultiplier - 1) * 100) }}</td>
                     </tr>
                     <tr>
                       <td><span class="badge bg-warning-subtle text-warning-emphasis">白字</span></td>
                       <td class="small text-muted">{{ whiteDetail }}</td>
                       <td class="text-end fw-semibold">×{{ formatFactor(result.whiteMultiplier) }}</td>
-                      <td class="text-end text-success">+{{ formatPercent((result.whiteMultiplier - 1) * 100) }}</td>
                     </tr>
                     <tr>
                       <td><span class="badge bg-dark-subtle text-dark-emphasis">异常</span></td>
                       <td class="small text-muted">异常伤害 +{{ formatPercent(totalAbnormalDamage) }}</td>
                       <td class="text-end fw-semibold">×{{ formatFactor(result.abnormalMultiplier) }}</td>
-                      <td class="text-end text-success">+{{ formatPercent((result.abnormalMultiplier - 1) * 100) }}</td>
                     </tr>
                     <tr>
                       <td><span class="badge bg-primary-subtle text-primary-emphasis">暴击</span></td>
@@ -545,7 +551,6 @@
                         暴击率 {{ formatPercent(totalCritRate) }} ｜ 暴伤 +{{ formatPercent(result.totalCritDamage) }}
                       </td>
                       <td class="text-end fw-semibold">×{{ formatFactor(result.critMultiplier) }}</td>
-                      <td class="text-end text-success">+{{ formatPercent((result.critMultiplier - 1) * 100) }}</td>
                     </tr>
                     <tr>
                       <td><span class="badge bg-info-subtle text-info-emphasis">属强</span></td>
@@ -553,13 +558,11 @@
                         属强 {{ formatNumber(totalElementalStrength) }} − 属抗 {{ formatNumber(valueOrZero(input.elementalResistance)) }} = 有效 {{ formatNumber(result.effectiveElementalStrength) }}
                       </td>
                       <td class="text-end fw-semibold">×{{ formatFactor(result.elementMultiplier) }}</td>
-                      <td class="text-end text-success">+{{ formatPercent((result.elementMultiplier - 1) * 100) }}</td>
                     </tr>
                     <tr>
                       <td><span class="badge bg-secondary-subtle text-secondary-emphasis">技攻</span></td>
                       <td class="small text-muted">{{ skillAttackDetail }}</td>
                       <td class="text-end fw-semibold">×{{ formatFactor(result.skillAttackMultiplier) }}</td>
-                      <td class="text-end text-success">+{{ formatPercent((result.skillAttackMultiplier - 1) * 100) }}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -1104,6 +1107,8 @@ const quickSelectState = ref(null)
 // 职业选择：大类 + 转职；主动技能勾选状态随记录保存
 const classSelection = ref(createEmptyClassSelection())
 const classActiveToggles = ref({})
+// 被动/主动技能默认显示“简要”（仅合计），一个“详情”按钮统一展开逐条技能
+const showSkillDetails = ref(false)
 const classGroup = computed(() => findClassGroup(classSelection.value.groupKey))
 const classBranch = computed(() => findClassBranch(classSelection.value.groupKey, classSelection.value.branchKey))
 const classPassiveSkills = computed(() => classBranch.value?.passiveSkills || [])
