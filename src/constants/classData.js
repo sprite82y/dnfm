@@ -36,7 +36,17 @@ export const CLASS_GROUPS = [
     key: 'swordman',
     label: '鬼剑士（男）',
     branches: [
-      branch('berserker', '狂战士'),
+      {
+        key: 'berserker',
+        label: '狂战士',
+        passiveSkills: [
+          { key: 'berserker-relieyi', label: '热烈之忆', stats: { atkPercent: 19.9 } },
+          { key: 'berserker-baoqizhiqi', label: '爆发之气', stats: { skillAttack: 13 } }
+        ],
+        activeSkills: [
+          { key: 'berserker-baozou', label: '暴走', stats: { critDamageBonus: 27.5, critRate: 7.5 }, defaultActive: true }
+        ]
+      },
       {
         key: 'blade',
         label: '剑魂',
@@ -61,7 +71,18 @@ export const CLASS_GROUPS = [
       branch('dark-templar', '暗殿骑士（暗帝）'),
       branch('demon-slayer', '契魔者（剑魔）'),
       branch('vagabond', '流浪武士（剑帝）'),
-      branch('blade-dancer', '刃影')
+      {
+        key: 'blade-dancer',
+        label: '刃影',
+        passiveSkills: [
+          { key: 'blade-dancer-guyong', label: '孤勇之志', stats: { atkPercent: 10.6 } },
+          { key: 'blade-dancer-shoudao', label: '收刀秘术', stats: { critDamageBonus: 28, critRate: 8.5 } },
+          { key: 'blade-dancer-wuqing', label: '无情夜行', stats: { skillAttack: 14 } }
+        ],
+        activeSkills: [
+          { key: 'blade-dancer-zhuizong', label: '追踪术', stats: { skillAttack: 13 }, defaultActive: true }
+        ]
+      }
     ]
   },
   {
