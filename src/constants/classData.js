@@ -126,7 +126,18 @@ export const CLASS_GROUPS = [
     key: 'mage',
     label: '魔法师（女）',
     branches: [
-      branch('elementalist', '元素师'),
+      {
+        key: 'elementalist',
+        label: '元素师',
+        passiveSkills: [
+          { key: 'elementalist-shuxing', label: '属性精通', stats: { skillAttack: 11 } },
+          { key: 'elementalist-yuansu', label: '元素集中', stats: { atkPercent: 8, critRate: 8 } },
+          { key: 'elementalist-moli', label: '魔力强化', stats: { skillAttack: 14 } }
+        ],
+        activeSkills: [
+          { key: 'elementalist-dianran', label: '元素点燃', stats: { intPercent: 13 }, defaultActive: true }
+        ]
+      },
       branch('witch', '魔道学者'),
       branch('battle-mage', '战斗法师'),
       branch('enchantress', '小魔女')
