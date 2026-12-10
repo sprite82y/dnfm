@@ -107,7 +107,18 @@ export const CLASS_GROUPS = [
     key: 'female-gunner',
     label: '神枪手（女）',
     branches: [
-      branch('female-launcher', '枪炮师（女大枪）'),
+      {
+        key: 'female-launcher',
+        label: '枪炮师（女大枪）',
+        passiveSkills: [
+          { key: 'female-launcher-gaoneng', label: '高能驱动轴', stats: { atkPercent: 12, critRate: 8.9 } },
+          { key: 'female-launcher-qudongqi', label: '驱动器助推装置', stats: { skillAttack: 13 } },
+          { key: 'female-launcher-chaoneng', label: '超能助推器', stats: { skillAttack: 14 } }
+        ],
+        activeSkills: [
+          { key: 'female-launcher-chaopin', label: '超频驱动', stats: { critDamageBonus: 32.5 }, defaultActive: true }
+        ]
+      },
       branch('female-ranger', '漫游枪手（女漫游）')
     ]
   },
