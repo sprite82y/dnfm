@@ -24,6 +24,74 @@
             </div>
           </div>
           <div class="card-body">
+            <div class="mb-4">
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <h6 class="text-uppercase text-muted small fw-bold mb-0">职业选择</h6>
+                <span class="badge text-bg-success">主动：进图生效</span>
+              </div>
+              <div class="row g-3">
+                <div class="col-sm-6">
+                  <label class="form-label" for="classGroup">职业大类</label>
+                  <select
+                    id="classGroup"
+                    v-model="classSelection.groupKey"
+                    class="form-select"
+                    @change="onClassGroupChange"
+                  >
+                    <option :value="null">不选择</option>
+                    <option v-for="group in CLASS_GROUPS" :key="group.key" :value="group.key">{{ group.label }}</option>
+                  </select>
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label" for="classBranch">转职</label>
+                  <select
+                    id="classBranch"
+                    v-model="classSelection.branchKey"
+                    class="form-select"
+                    :disabled="!classGroup"
+                    @change="onClassBranchChange"
+                  >
+                    <option :value="null">{{ classGroup ? '请选择转职' : '请先选择大类' }}</option>
+                    <option v-for="item in (classGroup ? classGroup.branches : [])" :key="item.key" :value="item.key">{{ item.label }}</option>
+                  </select>
+                </div>
+              </div>
+              <div v-if="classBranch" class="rounded-3 border border-secondary-subtle bg-light p-2 mt-2 small">
+                <div class="fw-semibold mb-1">
+                  被动技能
+                  <span class="text-muted fw-normal">（暴击/暴伤/技攻面板已含；力智%、物魔攻% 需并入站街总百分比）</span>
+                </div>
+                <template v-if="classPassiveSkills.length">
+                  <div v-for="skill in classPassiveSkills" :key="skill.key" class="d-flex justify-content-between gap-2">
+                    <span>{{ skill.label }}</span>
+                    <span class="text-muted text-end">{{ formatSkillStats(skill.stats) }}</span>
+                  </div>
+                  <div class="text-muted mt-1">被动合计：{{ formatSkillStats(classPassiveStats) }}</div>
+                </template>
+                <div v-else class="text-muted">被动技能数据待补充</div>
+
+                <div class="fw-semibold mt-2 mb-1">
+                  主动技能
+                  <span class="text-muted fw-normal">（进图后生效，勾选计入）</span>
+                </div>
+                <template v-if="classActiveSkills.length">
+                  <div v-for="skill in classActiveSkills" :key="skill.key" class="form-check">
+                    <input
+                      :id="`class-active-${skill.key}`"
+                      v-model="classActiveToggles[skill.key]"
+                      class="form-check-input"
+                      type="checkbox"
+                    />
+                    <label class="form-check-label" :for="`class-active-${skill.key}`">
+                      {{ skill.label }} <span class="text-muted">{{ formatSkillStats(skill.stats) }}</span>
+                    </label>
+                  </div>
+                  <div class="text-muted mt-1">主动合计（已勾选）：{{ formatSkillStats(classActiveStats) }}</div>
+                </template>
+                <div v-else class="text-muted">主动技能数据待补充</div>
+              </div>
+            </div>
+
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
               <h6 class="text-uppercase text-muted small fw-bold mb-0">站街面板</h6>
               <div class="d-flex flex-wrap gap-2">
@@ -62,12 +130,13 @@
                 <div class="input-group">
                   <input
                     id="intPercent"
-                    v-model.number="input.intPercent"
+                    :value="classPassiveStats.intPercent > 0 ? classStandingIntPercent : input.intPercent"
                     type="number"
                     min="0"
                     step="0.1"
                     class="form-control"
                     placeholder="例如 30"
+                    @input="onIntPercentInput"
                   />
                   <span class="input-group-text">%</span>
                 </div>
@@ -77,12 +146,13 @@
                 <div class="input-group">
                   <input
                     id="atkPercent"
-                    v-model.number="input.atkPercent"
+                    :value="classPassiveStats.atkPercent > 0 ? classStandingAtkPercent : input.atkPercent"
                     type="number"
                     min="0"
                     step="0.1"
                     class="form-control"
                     placeholder="例如 20"
+                    @input="onAtkPercentInput"
                   />
                   <span class="input-group-text">%</span>
                 </div>
@@ -426,14 +496,11 @@
                     <div class="display-5 fw-bold text-success">
                       <span class="fs-3 me-1">×</span>{{ formatMultiplier(result.finalMultiplier) }}
                     </div>
-                    <div class="mt-2">
-                      <span class="badge bg-success fs-6">伤害提升 +{{ formatPercent(result.finalIncrease * 100) }}</span>
-                    </div>
                     <div class="small text-success-emphasis mt-2">各乘区相乘；属强乘区默认包含属性攻击的 {{ ELEMENT_ATTACK_BASE_DAMAGE_RATE }}% 基础伤害</div>
                   </div>
                   <div class="col-md-6">
                     <div class="small text-success-emphasis fw-semibold mb-1">{{ DAMAGE_SKILL_ATTACK_RATE }}% 物魔攻技能预期伤害</div>
-                    <div class="fs-2 fw-bold text-success">{{ expectedDamage === null ? '—' : formatNumber(expectedDamage) }}</div>
+                    <div class="fs-2 fw-bold text-success">{{ expectedDamage === null ? '—' : formatInteger(expectedDamage) }}</div>
                     <div class="small text-muted mt-1">
                       {{ expectedDamage === null
                         ? '填写站街面板或攻击力后自动计算'
@@ -737,7 +804,9 @@
               <span class="badge bg-secondary ms-1">{{ savedRecords.length }}/{{ MAX_SAVED_DAMAGE_RECORDS }}</span>
             </h4>
             <div class="d-flex align-items-center gap-2">
+              <span v-if="copyFeedback" class="small text-success">{{ copyFeedback }}</span>
               <span class="small text-muted d-none d-sm-inline">最新记录在最前，最多保存 {{ MAX_SAVED_DAMAGE_RECORDS }} 条</span>
+              <button type="button" class="btn btn-sm btn-outline-primary" @click="openImportDialog">导入 JSON</button>
               <button
                 type="button"
                 class="btn btn-sm btn-outline-secondary"
@@ -809,6 +878,7 @@
                       <td class="text-center text-nowrap">
                         <div class="btn-group btn-group-sm" role="group" aria-label="保存记录操作">
                           <button type="button" class="btn btn-outline-primary" @click="importRecord(record)">导入</button>
+                          <button type="button" class="btn btn-outline-secondary" @click="copyRecord(record)">复制</button>
                           <button type="button" class="btn btn-outline-danger" @click="removeRecord(record.id)">删除</button>
                         </div>
                       </td>
@@ -898,10 +968,50 @@
         <div class="modal-backdrop fade show"></div>
       </div>
 
+      <div v-if="showImportDialog">
+        <div
+          class="modal fade show d-block"
+          tabindex="-1"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="damageImportTitle"
+          @click.self="closeImportDialog"
+        >
+          <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+              <div class="modal-header bg-primary-subtle">
+                <h5 id="damageImportTitle" class="modal-title fw-bold">导入 JSON 记录</h5>
+                <button type="button" class="btn-close" aria-label="关闭" @click="closeImportDialog"></button>
+              </div>
+              <div class="modal-body">
+                <p class="small text-muted mb-2">
+                  粘贴「已保存词条」里点「复制」得到的 JSON 文本，将导入为一条已保存记录（可用于跨设备或他人分享的数据）。
+                </p>
+                <textarea
+                  v-model="importJsonText"
+                  class="form-control font-monospace"
+                  rows="12"
+                  spellcheck="false"
+                  placeholder='{ "职业": "鬼剑士（男） / 剑魂", ... }'
+                ></textarea>
+                <p v-if="importError" class="text-danger small mt-2 mb-0">{{ importError }}</p>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" @click="closeImportDialog">取消</button>
+                <button type="button" class="btn btn-primary" :disabled="!importJsonText.trim()" @click="confirmImport">导入</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-backdrop fade show"></div>
+      </div>
+
       <FilmQuickSelectModal
         v-model:open="showFilmQuickSelect"
         :int-percent="valueOrZero(input.intPercent)"
         :atk-percent="valueOrZero(input.atkPercent)"
+        :class-int-percent="classPassiveStats.intPercent"
+        :class-atk-percent="classPassiveStats.atkPercent"
         :film-selections="filmSelections"
         :quick-state="quickSelectState"
         :custom-adjustments="customAdjustments"
@@ -940,6 +1050,14 @@ import {
   loadDamageRecords,
   persistDamageRecords
 } from '../utils/damageRecords'
+import {
+  CLASS_GROUPS,
+  SKILL_STAT_FIELDS,
+  createEmptyClassSelection,
+  findClassBranch,
+  findClassGroup,
+  sumSkillStats
+} from '../constants/classData'
 
 let nextSkillAttackEntryId = 1
 
@@ -977,13 +1095,32 @@ const customAdjustments = ref(createEmptyCustomAdjustments())
 const customStats = computed(() => createCustomStats(customAdjustments.value))
 // 贴膜词条 + 自定义微调，统一参与面板与伤害计算
 const combinedStats = computed(() => mergeFilmStats(filmStats.value, customStats.value))
+// TODO(职业): 技能数据补齐后接入计算——
+//   classPassiveStats 的 intPercent / atkPercent 并入站街总百分比（面板无独立选项）；
+//   classActiveStats 作为进图加成叠加到面板与伤害乘区（勾选的主动技能）。
 const showFilmQuickSelect = ref(false)
 // 快速选择里力智/物魔攻百分比的勾选状态：随保存记录一起保存，导入时恢复
 const quickSelectState = ref(null)
+// 职业选择：大类 + 转职；主动技能勾选状态随记录保存
+const classSelection = ref(createEmptyClassSelection())
+const classActiveToggles = ref({})
+const classGroup = computed(() => findClassGroup(classSelection.value.groupKey))
+const classBranch = computed(() => findClassBranch(classSelection.value.groupKey, classSelection.value.branchKey))
+const classPassiveSkills = computed(() => classBranch.value?.passiveSkills || [])
+const classActiveSkills = computed(() => classBranch.value?.activeSkills || [])
+const classPassiveStats = computed(() => sumSkillStats(classPassiveSkills.value))
+const classActiveStats = computed(() => sumSkillStats(
+  classActiveSkills.value.filter(skill => classActiveToggles.value[skill.key])
+))
 const savedRecords = ref(loadDamageRecords())
 const savedRecordsExpanded = ref(false)
 const savedRecordsSection = ref(null)
 const saveFeedback = ref('')
+const copyFeedback = ref('')
+let copyFeedbackTimer = null
+const showImportDialog = ref(false)
+const importJsonText = ref('')
+const importError = ref('')
 const showOverwriteConfirm = ref(false)
 const pendingRecord = ref(null)
 
@@ -993,6 +1130,23 @@ const isValidNumber = (value) => typeof value === 'number' && Number.isFinite(va
 const isBlank = (value) => value === null || value === undefined || value === ''
 
 const valueOrZero = (value) => (isBlank(value) ? 0 : value)
+
+// 力智/物魔攻百分比输入框显示“输入值 + 职业被动”的合计；编辑时反算回用户输入部分
+const setPercentFieldFromTotal = (key, event, classPercent) => {
+  const raw = event.target.value
+  if (raw === '') {
+    input.value[key] = ''
+    return
+  }
+  const value = Number(raw)
+  if (!Number.isFinite(value)) {
+    input.value[key] = raw
+    return
+  }
+  input.value[key] = Math.round((value - classPercent) * 1e6) / 1e6
+}
+const onIntPercentInput = (event) => setPercentFieldFromTotal('intPercent', event, classPassiveStats.value.intPercent)
+const onAtkPercentInput = (event) => setPercentFieldFromTotal('atkPercent', event, classPassiveStats.value.atkPercent)
 
 const percentFields = [
   { key: 'yellowDamage', label: '伤害（黄字）' },
@@ -1061,7 +1215,17 @@ const buildMultiplierInputFromValues = (values, stats) => ({
   ]
 })
 
-const multiplierInput = computed(() => buildMultiplierInputFromValues(input.value, combinedStats.value))
+// 职业主动技能：暴击率 / 暴伤 按进图加成叠加（技能技攻已通过「技能buff技攻」字段计入，不在此重复）
+const multiplierInput = computed(() => {
+  const base = buildMultiplierInputFromValues(input.value, combinedStats.value)
+  const active = classActiveStats.value
+  if (active.critRate === 0 && active.critDamageBonus === 0) return base
+  return {
+    ...base,
+    critRate: Math.min(MAX_CRIT_RATE, base.critRate + active.critRate),
+    critDamageBonus: base.critDamageBonus + active.critDamageBonus
+  }
+})
 
 // 站街面板：4 项都有效时按贴膜词条计算进图面板
 const panelInputComplete = computed(() => {
@@ -1088,14 +1252,25 @@ const panelValidationMessage = computed(() => {
   return ''
 })
 
+// 站街总百分比 = 用户输入 + 职业被动（力智% / 物魔攻% 面板无独立选项，需并入站街）
+const classStandingIntPercent = computed(() => valueOrZero(input.value.intPercent) + classPassiveStats.value.intPercent)
+const classStandingAtkPercent = computed(() => valueOrZero(input.value.atkPercent) + classPassiveStats.value.atkPercent)
+// 职业主动技能里的力智% / 物魔攻% 属进图加成（技能技攻已由「技能buff技攻」字段计入，不在此重复）
+const classActivePanelStats = computed(() => ({
+  intPercent: classActiveStats.value.intPercent,
+  atkPercent: classActiveStats.value.atkPercent
+}))
+// 进图面板使用的完整属性 = 贴膜 + 微调 + 主动技能百分比
+const panelEffectStats = computed(() => mergeFilmStats(combinedStats.value, classActivePanelStats.value))
+
 const panelResult = computed(() => {
   if (!panelInputComplete.value || panelValidationMessage.value) return null
   return calculateFilmPanel({
     panelInt: input.value.panelInt,
     panelAtk: input.value.panelAtk,
-    intPercent: input.value.intPercent,
-    atkPercent: input.value.atkPercent,
-    filmStats: combinedStats.value
+    intPercent: classStandingIntPercent.value,
+    atkPercent: classStandingAtkPercent.value,
+    filmStats: panelEffectStats.value
   })
 })
 
@@ -1113,8 +1288,8 @@ const panelIntChangeRate = computed(() => {
 })
 
 // ---------- 分析报告：基于进图面板的等效力智 / 魔法封印 / 换算明细 ----------
-const reportIntPercent = computed(() => valueOrZero(input.value.intPercent) + combinedStats.value.intPercent)
-const reportAtkPercent = computed(() => valueOrZero(input.value.atkPercent) + combinedStats.value.atkPercent)
+const reportIntPercent = computed(() => classStandingIntPercent.value + panelEffectStats.value.intPercent)
+const reportAtkPercent = computed(() => classStandingAtkPercent.value + panelEffectStats.value.atkPercent)
 
 // 用进图力智、进图物魔攻与进图百分比倒推进图等效基础值
 const reportConversion = computed(() => {
@@ -1221,8 +1396,8 @@ const expectedDamage = computed(() => {
 const totalYellowDamage = computed(() => valueOrZero(input.value.yellowDamage) + combinedStats.value.damageBonus)
 const totalWhiteDamage = computed(() => valueOrZero(input.value.whiteDamage) + combinedStats.value.additionalDamage)
 const totalAbnormalDamage = computed(() => valueOrZero(input.value.abnormalDamage) + combinedStats.value.abnormalDamage)
-const totalCritRate = computed(() => Math.min(MAX_CRIT_RATE, valueOrZero(input.value.critRate) + combinedStats.value.critRateIncrease))
-const totalCritDamageBonus = computed(() => valueOrZero(input.value.critDamageBonus) + combinedStats.value.critDamageBonus)
+const totalCritRate = computed(() => Math.min(MAX_CRIT_RATE, valueOrZero(input.value.critRate) + combinedStats.value.critRateIncrease + classActiveStats.value.critRate))
+const totalCritDamageBonus = computed(() => valueOrZero(input.value.critDamageBonus) + combinedStats.value.critDamageBonus + classActiveStats.value.critDamageBonus)
 const totalElementalStrength = computed(() => valueOrZero(input.value.elementalStrength) + combinedStats.value.elementalStrength)
 const totalElementalWhite = computed(() => valueOrZero(input.value.elementalWhite) + combinedStats.value.elementalWhite)
 
@@ -1350,6 +1525,16 @@ const getRecordStats = (record) => mergeFilmStats(
   createCustomStats(record.customAdjustments)
 )
 
+// 保存记录对应的职业技能加成（随记录保存的 classSelection / classActiveToggles 还原）
+const getRecordClassStats = (record) => {
+  const branch = findClassBranch(record.classSelection?.groupKey, record.classSelection?.branchKey)
+  const passive = sumSkillStats(branch?.passiveSkills || [])
+  const active = sumSkillStats(
+    (branch?.activeSkills || []).filter(skill => record.classActiveToggles?.[skill.key])
+  )
+  return { passive, active }
+}
+
 const getRecordPanel = (record) => {
   if (!isValidNumber(record.panelInt) || record.panelInt <= 0 ||
     !isValidNumber(record.panelAtk) || record.panelAtk <= 0 ||
@@ -1357,18 +1542,31 @@ const getRecordPanel = (record) => {
     !isValidNumber(record.atkPercent) || record.atkPercent < 0) {
     return null
   }
+  const { passive, active } = getRecordClassStats(record)
   return calculateFilmPanel({
     panelInt: record.panelInt,
     panelAtk: record.panelAtk,
-    intPercent: record.intPercent,
-    atkPercent: record.atkPercent,
-    filmStats: getRecordStats(record)
+    intPercent: valueOrZero(record.intPercent) + passive.intPercent,
+    atkPercent: valueOrZero(record.atkPercent) + passive.atkPercent,
+    filmStats: mergeFilmStats(getRecordStats(record), {
+      intPercent: active.intPercent,
+      atkPercent: active.atkPercent
+    })
   })
 }
 
-const getRecordResult = (record) => {
-  return calculateDamageMultiplier(buildMultiplierInputFromValues(record, getRecordStats(record)))
+// 记录实际参与伤害计算的输入：职业主动技能的暴击率/暴伤按进图加成叠加
+const getRecordMultiplierInput = (record) => {
+  const { active } = getRecordClassStats(record)
+  const base = buildMultiplierInputFromValues(record, getRecordStats(record))
+  return {
+    ...base,
+    critRate: Math.min(MAX_CRIT_RATE, base.critRate + active.critRate),
+    critDamageBonus: base.critDamageBonus + active.critDamageBonus
+  }
 }
+
+const getRecordResult = (record) => calculateDamageMultiplier(getRecordMultiplierInput(record))
 
 const getRecordAttack = (record) => {
   const panel = getRecordPanel(record)
@@ -1384,11 +1582,10 @@ const getRecordExpectedDamage = (record, result) => {
 
 const savedRecordRows = computed(() => savedRecords.value.map(record => {
   const filmStats = getRecordFilmStats(record)
-  const stats = getRecordStats(record)
-  const result = getRecordResult(record)
+  // 词条概要展示实际参与计算的数值（已叠加贴膜/微调/职业主动的暴击率·暴伤）
+  const totals = getRecordMultiplierInput(record)
+  const result = calculateDamageMultiplier(totals)
   const recordExpectedDamage = getRecordExpectedDamage(record, result)
-  // 词条概要展示实际参与计算的数值（已叠加贴膜词条与自定义微调）
-  const totals = buildMultiplierInputFromValues(record, stats)
   const current = currentSummary.value
   const extraSkillAttackCount = record.skillAttackEntries.filter(value => value > 0).length
   const filmCount = filmStats.selectedSlotCount
@@ -1440,18 +1637,28 @@ const integerPercentFormatter = new Intl.NumberFormat('zh-CN', {
 })
 
 const formatNumber = (value) => numberFormatter.format(value)
+const formatInteger = (value) => integerPercentFormatter.format(value)
 const formatPercent = (value) => `${numberFormatter.format(value)}%`
 const formatIntegerPercent = (value) => `${integerPercentFormatter.format(value)}%`
 const formatSignedPercent = (value) => `${value > 0 ? '+' : ''}${formatPercent(value)}`
 const formatFactor = (value) => factorFormatter.format(value)
 const formatMultiplier = (value) => factorFormatter.format(value)
 
+// 职业技能加成展示：只列非 0 字段
+const formatSkillStats = (stats) => {
+  if (!stats) return '—'
+  const parts = SKILL_STAT_FIELDS
+    .filter(field => Number.isFinite(stats[field.key]) && stats[field.key] !== 0)
+    .map(field => `${field.label} ${formatSignedPercent(stats[field.key])}`)
+  return parts.length > 0 ? parts.join(' ｜ ') : '无'
+}
+
 const comparisonTone = (rate) => rate > 0 ? 'text-success' : rate < 0 ? 'text-danger' : 'text-muted'
 
 const comparisonTitle = (record) => {
   if (record.expectedDamage === null) return '该记录未填写攻击力，无法计算预期伤害'
   if (expectedDamage.value === null) return '当前未填写攻击力，无法比较'
-  return `该记录预期伤害 ${formatNumber(record.expectedDamage)}，当前预期伤害 ${formatNumber(expectedDamage.value)}`
+  return `该记录预期伤害 ${formatInteger(record.expectedDamage)}，当前预期伤害 ${formatInteger(expectedDamage.value)}`
 }
 
 const dateTimeFormatter = new Intl.DateTimeFormat('zh-CN', {
@@ -1506,7 +1713,9 @@ const createRecord = () => ({
   skillAttackEntries: input.value.skillAttackEntries.map(entry => valueOrZero(entry.value)),
   filmSelections: JSON.parse(JSON.stringify(filmSelections.value)),
   quickSelectState: quickSelectState.value ? JSON.parse(JSON.stringify(quickSelectState.value)) : null,
-  customAdjustments: { ...customAdjustments.value }
+  customAdjustments: { ...customAdjustments.value },
+  classSelection: { ...classSelection.value },
+  classActiveToggles: { ...classActiveToggles.value }
 })
 
 const commitRecord = (record) => {
@@ -1525,6 +1734,33 @@ const applyFilmQuickSelect = (payload) => {
   filmSelections.value = normalizeFilmSelections(payload.filmSelections)
   quickSelectState.value = payload.quickState || null
   customAdjustments.value = normalizeCustomAdjustments(payload.customAdjustments)
+}
+
+const onClassGroupChange = () => {
+  classSelection.value.branchKey = null
+  classActiveToggles.value = {}
+}
+
+// 选好转职后，把技能数据自动填进下方「技能被动技攻 / 技能buff技攻」输入框
+const applyClassSkillAutoFill = () => {
+  if (!classBranch.value) return
+  input.value.passiveSkillAttack = classPassiveStats.value.skillAttack
+  input.value.buffSkillAttack = classActiveStats.value.skillAttack
+  input.value.buffSkillAttackActive = classActiveStats.value.skillAttack > 0
+}
+
+const onClassBranchChange = () => {
+  const branch = classBranch.value
+  if (!branch) {
+    classActiveToggles.value = {}
+    return
+  }
+  const toggles = {}
+  ;(branch.activeSkills || []).forEach(skill => {
+    if (skill.defaultActive) toggles[skill.key] = true
+  })
+  classActiveToggles.value = toggles
+  applyClassSkillAutoFill()
 }
 
 const requestSave = () => {
@@ -1548,6 +1784,7 @@ const handleSaveShortcut = (event) => {
 
 onMounted(() => window.addEventListener('keydown', handleSaveShortcut))
 onBeforeUnmount(() => window.removeEventListener('keydown', handleSaveShortcut))
+onBeforeUnmount(() => { if (copyFeedbackTimer) clearTimeout(copyFeedbackTimer) })
 
 const applyRecord = (record) => {
   input.value = {
@@ -1577,12 +1814,303 @@ const applyRecord = (record) => {
     ? record.quickSelectState
     : null
   customAdjustments.value = normalizeCustomAdjustments(record.customAdjustments)
+  const savedClass = record.classSelection && typeof record.classSelection === 'object' ? record.classSelection : null
+  const groupKey = savedClass && findClassGroup(savedClass.groupKey) ? savedClass.groupKey : null
+  const branchKey = groupKey && findClassBranch(groupKey, savedClass.branchKey) ? savedClass.branchKey : null
+  classSelection.value = { groupKey, branchKey }
+  classActiveToggles.value = record.classActiveToggles && typeof record.classActiveToggles === 'object'
+    ? { ...record.classActiveToggles }
+    : {}
 }
 
 const importRecord = (record) => {
   applyRecord(record)
   saveFeedback.value = `已导入 ${formatDateTime(record.savedAt)} 的词条记录`
   window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+// 组织单条保存记录的可复制数据（含输入词条、职业、贴膜/微调与计算结果）
+const buildRecordCopyPayload = (record, rawRecord) => {
+  const group = findClassGroup(record.classSelection?.groupKey)
+  const branch = findClassBranch(record.classSelection?.groupKey, record.classSelection?.branchKey)
+
+  // 贴膜只列已选择的部位，转成“部位: 词条1 / 词条2”
+  const filmSummary = {}
+  const filmSelections = record.filmSelections || {}
+  FILM_SLOTS.forEach(slot => {
+    const selection = filmSelections[slot.key]
+    if (!selection || selection.enabled === false) return
+    const word1 = slot.word1Options.find(option => option.key === selection.word1)
+    const word2 = slot.word2Options.find(option => option.key === selection.word2)
+    if (!word1 && !word2) return
+    filmSummary[slot.label] = [word1 && word1.label, word2 && word2.label].filter(Boolean).join(' / ')
+  })
+
+  // 自定义微调只列非 0 项
+  const customSummary = {}
+  CUSTOM_ADJUSTMENT_FIELDS.forEach(field => {
+    const value = record.customAdjustments?.[field.key]
+    if (Number.isFinite(value) && value !== 0) customSummary[field.label] = value
+  })
+
+  const activeSkillLabels = (branch ? branch.activeSkills : [])
+    .filter(skill => record.classActiveToggles?.[skill.key])
+    .map(skill => skill.label)
+  const extraSkillAttack = (record.skillAttackEntries || []).filter(value => value > 0)
+
+  return {
+    保存时间: formatDateTime(record.savedAt),
+    职业: branch ? `${group ? group.label : ''} / ${branch.label}` : '未选择',
+    站街面板: {
+      站街力智: record.panelInt,
+      站街物魔攻: record.panelAtk,
+      力智百分比: record.intPercent,
+      物魔攻百分比: record.atkPercent,
+      攻击力: record.attack
+    },
+    伤害词条: {
+      黄字: record.yellowDamage,
+      白字: record.whiteDamage,
+      异常伤害: record.abnormalDamage,
+      暴击率: record.critRate,
+      暴击伤害提升: record.critDamageBonus,
+      属强: record.elementalStrength,
+      属抗: record.elementalResistance,
+      属性白字: record.elementalWhite
+    },
+    技攻: {
+      站街技攻: record.standingSkillAttack,
+      技能被动技攻: record.passiveSkillAttack,
+      技能buff技攻: record.buffSkillAttack,
+      buff已计入: record.buffSkillAttackActive,
+      额外技攻: extraSkillAttack.length > 0 ? extraSkillAttack : '无'
+    },
+    贴膜: Object.keys(filmSummary).length > 0 ? filmSummary : '无',
+    自定义微调: Object.keys(customSummary).length > 0 ? customSummary : '无',
+    职业主动技能: activeSkillLabels.length > 0 ? activeSkillLabels : '无',
+    // 供「导入 JSON」无损还原（其他设备/重新导入时使用）
+    原始数据: rawRecord,
+    计算结果: {
+      进图物魔攻: record.attackValue,
+      最终伤害倍率: record.result ? record.result.finalMultiplier : null,
+      实际参与计算暴击率: record.totals ? record.totals.critRate : null,
+      预期伤害: record.expectedDamage,
+      对比当前预期伤害: record.comparisonRate
+    }
+  }
+}
+
+const writeTextToClipboard = async (text) => {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch (error) {
+    // 忽略并尝试兜底方案
+  }
+  try {
+    const textarea = document.createElement('textarea')
+    textarea.value = text
+    textarea.setAttribute('readonly', '')
+    textarea.style.position = 'fixed'
+    textarea.style.top = '-1000px'
+    document.body.appendChild(textarea)
+    textarea.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(textarea)
+    return ok
+  } catch (error) {
+    return false
+  }
+}
+
+const copyRecord = async (record) => {
+  const rawRecord = savedRecords.value.find(item => item.id === record.id) || record
+  const text = JSON.stringify(buildRecordCopyPayload(record, rawRecord), null, 2)
+  const ok = await writeTextToClipboard(text)
+  copyFeedback.value = ok ? '已复制到剪贴板' : '复制失败，请检查剪贴板权限'
+  if (copyFeedbackTimer) clearTimeout(copyFeedbackTimer)
+  copyFeedbackTimer = setTimeout(() => { copyFeedback.value = '' }, 3000)
+}
+
+const createRecordId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+
+// 从“复制”摘要里的中文标签还原贴膜选择
+const buildFilmSelectionsFromSummary = (summary) => {
+  const selections = createFilmSelections(false)
+  if (!summary || typeof summary !== 'object') return selections
+  FILM_SLOTS.forEach(slot => {
+    const text = summary[slot.label]
+    if (text === undefined || text === null || text === '无') return
+    const [word1Label, word2Label] = String(text).split('/').map(part => part.trim())
+    const word1 = slot.word1Options.find(option => option.label === word1Label)
+    const word2 = slot.word2Options.find(option => option.label === word2Label)
+    selections[slot.key] = {
+      enabled: Boolean(word1 || word2),
+      word1: word1 ? word1.key : null,
+      word2: word2 ? word2.key : null
+    }
+  })
+  return selections
+}
+
+// 从“复制”摘要里的中文标签还原自定义微调
+const buildCustomAdjustmentsFromSummary = (summary) => {
+  const adjustments = createEmptyCustomAdjustments()
+  if (!summary || typeof summary !== 'object') return adjustments
+  CUSTOM_ADJUSTMENT_FIELDS.forEach(field => {
+    const value = summary[field.label]
+    if (Number.isFinite(value)) adjustments[field.key] = value
+  })
+  return adjustments
+}
+
+// 从“大类 / 转职”文本还原职业选择
+const resolveClassFromLabel = (labelText) => {
+  if (typeof labelText !== 'string' || !labelText.includes('/')) return { groupKey: null, branchKey: null }
+  const [groupLabel, branchLabel] = labelText.split('/').map(part => part.trim())
+  const group = CLASS_GROUPS.find(item => item.label === groupLabel)
+  if (!group) return { groupKey: null, branchKey: null }
+  const branch = group.branches.find(item => item.label === branchLabel)
+  return { groupKey: group.key, branchKey: branch ? branch.key : null }
+}
+
+// 原始记录（含 filmSelections / classSelection 等），直接规整成可保存记录
+const buildRecordFromRaw = (raw) => ({
+  id: createRecordId(),
+  savedAt: Number.isFinite(raw.savedAt) ? raw.savedAt : Date.now(),
+  attack: isBlank(raw.attack) ? null : raw.attack,
+  panelInt: Number.isFinite(raw.panelInt) ? raw.panelInt : null,
+  panelAtk: Number.isFinite(raw.panelAtk) ? raw.panelAtk : null,
+  intPercent: valueOrZero(raw.intPercent),
+  atkPercent: valueOrZero(raw.atkPercent),
+  yellowDamage: valueOrZero(raw.yellowDamage),
+  whiteDamage: valueOrZero(raw.whiteDamage),
+  abnormalDamage: valueOrZero(raw.abnormalDamage),
+  critRate: valueOrZero(raw.critRate),
+  critDamageBonus: valueOrZero(raw.critDamageBonus),
+  elementalStrength: valueOrZero(raw.elementalStrength),
+  elementalResistance: Number.isFinite(raw.elementalResistance) ? raw.elementalResistance : 0,
+  elementalWhite: valueOrZero(raw.elementalWhite),
+  standingSkillAttack: valueOrZero(raw.standingSkillAttack),
+  passiveSkillAttack: valueOrZero(raw.passiveSkillAttack),
+  buffSkillAttack: valueOrZero(raw.buffSkillAttack),
+  buffSkillAttackActive: raw.buffSkillAttackActive === true,
+  skillAttackEntries: Array.isArray(raw.skillAttackEntries) && raw.skillAttackEntries.length > 0
+    ? raw.skillAttackEntries.map(value => valueOrZero(value))
+    : [0],
+  filmSelections: raw.filmSelections && typeof raw.filmSelections === 'object' ? raw.filmSelections : null,
+  quickSelectState: raw.quickSelectState && typeof raw.quickSelectState === 'object' ? raw.quickSelectState : null,
+  customAdjustments: raw.customAdjustments && typeof raw.customAdjustments === 'object' ? raw.customAdjustments : null,
+  classSelection: raw.classSelection && typeof raw.classSelection === 'object'
+    ? raw.classSelection
+    : { groupKey: null, branchKey: null },
+  classActiveToggles: raw.classActiveToggles && typeof raw.classActiveToggles === 'object'
+    ? { ...raw.classActiveToggles }
+    : {}
+})
+
+// 从“复制”摘要（无原始数据时）尽量还原记录
+const buildRecordFromSummary = (summary) => {
+  const panel = summary['站街面板'] && typeof summary['站街面板'] === 'object' ? summary['站街面板'] : {}
+  const damage = summary['伤害词条'] && typeof summary['伤害词条'] === 'object' ? summary['伤害词条'] : {}
+  const skill = summary['技攻'] && typeof summary['技攻'] === 'object' ? summary['技攻'] : {}
+  const classSelection = resolveClassFromLabel(summary['职业'])
+  const branch = findClassBranch(classSelection.groupKey, classSelection.branchKey)
+  const activeLabels = Array.isArray(summary['职业主动技能']) ? summary['职业主动技能'] : []
+  const classActiveToggles = {}
+  if (branch) {
+    branch.activeSkills.forEach(item => {
+      if (activeLabels.includes(item.label)) classActiveToggles[item.key] = true
+    })
+  }
+  const extraSkillAttack = summary['技攻'] && Array.isArray(skill['额外技攻']) ? skill['额外技攻'] : []
+  return {
+    id: createRecordId(),
+    savedAt: Date.now(),
+    attack: isBlank(panel['攻击力']) ? null : panel['攻击力'],
+    panelInt: Number.isFinite(panel['站街力智']) ? panel['站街力智'] : null,
+    panelAtk: Number.isFinite(panel['站街物魔攻']) ? panel['站街物魔攻'] : null,
+    intPercent: valueOrZero(panel['力智百分比']),
+    atkPercent: valueOrZero(panel['物魔攻百分比']),
+    yellowDamage: valueOrZero(damage['黄字']),
+    whiteDamage: valueOrZero(damage['白字']),
+    abnormalDamage: valueOrZero(damage['异常伤害']),
+    critRate: valueOrZero(damage['暴击率']),
+    critDamageBonus: valueOrZero(damage['暴击伤害提升']),
+    elementalStrength: valueOrZero(damage['属强']),
+    elementalResistance: Number.isFinite(damage['属抗']) ? damage['属抗'] : 0,
+    elementalWhite: valueOrZero(damage['属性白字']),
+    standingSkillAttack: valueOrZero(skill['站街技攻']),
+    passiveSkillAttack: valueOrZero(skill['技能被动技攻']),
+    buffSkillAttack: valueOrZero(skill['技能buff技攻']),
+    buffSkillAttackActive: skill['buff已计入'] === true,
+    skillAttackEntries: extraSkillAttack.map(value => valueOrZero(value)).slice(0, 50),
+    filmSelections: buildFilmSelectionsFromSummary(summary['贴膜']),
+    quickSelectState: null,
+    customAdjustments: buildCustomAdjustmentsFromSummary(summary['自定义微调']),
+    classSelection,
+    classActiveToggles
+  }
+}
+
+const parseImportRecord = (obj) => {
+  if (!obj || typeof obj !== 'object') throw new Error('JSON 需为对象')
+  // 优先使用复制时附带的原始数据（无损）
+  if (obj['原始数据'] && typeof obj['原始数据'] === 'object') {
+    return buildRecordFromRaw(obj['原始数据'])
+  }
+  // 直接粘贴原始记录对象
+  if ('filmSelections' in obj || 'skillAttackEntries' in obj) {
+    return buildRecordFromRaw(obj)
+  }
+  // 仅粘贴“复制”摘要时按中文标签还原
+  if (obj['站街面板'] || obj['伤害词条'] || obj['技攻'] || obj['职业']) {
+    return buildRecordFromSummary(obj)
+  }
+  throw new Error('无法识别的数据格式')
+}
+
+const openImportDialog = () => {
+  importJsonText.value = ''
+  importError.value = ''
+  showImportDialog.value = true
+}
+
+const closeImportDialog = () => {
+  showImportDialog.value = false
+  importError.value = ''
+}
+
+const confirmImport = () => {
+  importError.value = ''
+  let parsed
+  try {
+    parsed = JSON.parse(importJsonText.value)
+  } catch (error) {
+    importError.value = 'JSON 解析失败，请检查格式'
+    return
+  }
+  let record
+  try {
+    record = parseImportRecord(parsed)
+  } catch (error) {
+    importError.value = `导入失败：${error.message}`
+    return
+  }
+  const nextRecords = addDamageRecord(savedRecords.value, record)
+  const added = nextRecords.length > savedRecords.value.length || (nextRecords[0] && nextRecords[0].id === record.id)
+  if (!added) {
+    importError.value = '导入失败：数据不完整或字段不合法（如技能被动技攻大于站街技攻）'
+    return
+  }
+  savedRecords.value = nextRecords
+  persistDamageRecords(savedRecords.value)
+  savedRecordsExpanded.value = true
+  showImportDialog.value = false
+  importJsonText.value = ''
+  saveFeedback.value = '已导入 1 条记录'
 }
 
 const removeRecord = (id) => {
@@ -1616,6 +2144,8 @@ const resetInput = () => {
   filmSelections.value = createFilmSelections(false)
   quickSelectState.value = null
   customAdjustments.value = createEmptyCustomAdjustments()
+  classSelection.value = createEmptyClassSelection()
+  classActiveToggles.value = {}
   saveFeedback.value = ''
 }
 </script>

@@ -30,10 +30,24 @@
               </li>
             </ul>
 
+            <div class="d-flex align-items-center gap-2 mb-3">
+              <span class="badge" :class="tabScope.badgeClass">{{ tabScope.label }}</span>
+              <span class="small text-muted">{{ tabScope.description }}</span>
+            </div>
+
             <template v-if="quickTab === 'int' || quickTab === 'atk'">
               <p class="small text-muted mb-3">
                 按部位选择，未选择按 0 计算；上衣贴膜 +8% 力智、下装贴膜 +8% 物魔攻可在对应页签勾选。
               </p>
+              <div
+                v-if="classPassivePercentOfTab > 0"
+                class="alert alert-light border py-2 px-3 small mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2"
+              >
+                <span>职业被动（自动计入「当前」，不可取消）</span>
+                <span class="fw-semibold text-primary">
+                  {{ quickTab === 'int' ? '力智' : '物魔攻' }} +{{ formatPercent(classPassivePercentOfTab) }}
+                </span>
+              </div>
               <div class="row g-3">
                 <div v-for="group in quickGroups" :key="group.key" class="col-md-6">
                   <div class="border rounded-3 p-3 h-100">
@@ -185,11 +199,11 @@
           </div>
           <div class="modal-footer flex-wrap gap-2 justify-content-between">
             <div class="small text-muted">
-              <div>当前：力智 {{ formatPercent(props.intPercent) }} ｜ 物魔攻 {{ formatPercent(props.atkPercent) }}</div>
+              <div>当前：力智 {{ formatPercent(props.intPercent + props.classIntPercent) }} ｜ 物魔攻 {{ formatPercent(props.atkPercent + props.classAtkPercent) }}</div>
               <div>合计（进图）：力智 {{ formatPercent(quickIntGrand) }} ｜ 物魔攻 {{ formatPercent(quickAtkGrand) }} ｜ 贴膜：{{ quickFilmCount }}/{{ FILM_SLOTS.length }} 处</div>
               <div>
-                其中 力智 = {{ quickIntSource }} {{ formatPercent(quickIntApplied) }} + 贴膜 {{ formatPercent(filmIntPercent) }}<span v-if="customIntPercent !== 0"> + 微调 {{ formatSignedPercent(customIntPercent) }}</span>
-                ｜ 物魔攻 = {{ quickAtkSource }} {{ formatPercent(quickAtkApplied) }} + 贴膜 {{ formatPercent(filmAtkPercent) }}<span v-if="customAtkPercent !== 0"> + 微调 {{ formatSignedPercent(customAtkPercent) }}</span>
+                其中 力智 = {{ quickIntSource }} {{ formatPercent(quickIntApplied) }} + 职业被动 {{ formatPercent(props.classIntPercent) }} + 贴膜 {{ formatPercent(filmIntPercent) }}<span v-if="customIntPercent !== 0"> + 微调 {{ formatSignedPercent(customIntPercent) }}</span>
+                ｜ 物魔攻 = {{ quickAtkSource }} {{ formatPercent(quickAtkApplied) }} + 职业被动 {{ formatPercent(props.classAtkPercent) }} + 贴膜 {{ formatPercent(filmAtkPercent) }}<span v-if="customAtkPercent !== 0"> + 微调 {{ formatSignedPercent(customAtkPercent) }}</span>
               </div>
               <div v-if="customSummaryText">微调：{{ customSummaryText }}</div>
             </div>
@@ -223,6 +237,9 @@ const props = defineProps({
   open: { type: Boolean, default: false },
   intPercent: { type: Number, default: 0 },
   atkPercent: { type: Number, default: 0 },
+  // 职业被动带来的力智% / 物魔攻%（站街生效）：展示并计入「当前」，不可取消
+  classIntPercent: { type: Number, default: 0 },
+  classAtkPercent: { type: Number, default: 0 },
   filmSelections: { type: Object, required: true },
   // 力智/物魔攻百分比的勾选状态，由页面保存与恢复（保存词条、导入记录）
   quickState: { type: Object, default: null },
@@ -279,6 +296,31 @@ const calculateQuickTotal = (type, selections, grade, level) => {
 }
 
 const quickTab = ref('int')
+
+// 各页签数据计入站街还是进图，用于在页签下方给出明确提示
+const TAB_SCOPES = {
+  int: {
+    label: '站街生效',
+    badgeClass: 'text-bg-warning',
+    description: '此页填写的是站街面板的力智总百分比（含贴膜固定 +8%），用于倒推进图面板，本身不额外进图叠加。'
+  },
+  atk: {
+    label: '站街生效',
+    badgeClass: 'text-bg-warning',
+    description: '此页填写的是站街面板的物魔攻总百分比（含贴膜固定 +8%），用于倒推进图面板，本身不额外进图叠加。'
+  },
+  film: {
+    label: '进图生效',
+    badgeClass: 'text-bg-success',
+    description: '贴膜词条1/词条2 在进图后叠加到进图面板与伤害乘区（固定属性已含在站街面板）。'
+  },
+  custom: {
+    label: '进图生效',
+    badgeClass: 'text-bg-success',
+    description: '自定义属性微调在进图后叠加到进图面板与伤害乘区。'
+  }
+}
+const tabScope = computed(() => TAB_SCOPES[quickTab.value] || TAB_SCOPES.int)
 const quickDraftSelections = ref({
   int: createQuickSelections('int'),
   atk: createQuickSelections('atk')
@@ -316,11 +358,13 @@ const quickIntApplied = computed(() => isPercentDirty('int') ? quickIntTotal.val
 const quickAtkApplied = computed(() => isPercentDirty('atk') ? quickAtkTotal.value : props.atkPercent)
 const quickIntSource = computed(() => isPercentDirty('int') ? '快速选择' : '当前输入')
 const quickAtkSource = computed(() => isPercentDirty('atk') ? '快速选择' : '当前输入')
-// 合计 = 输入框百分比 + 贴膜词条百分比 + 自定义微调百分比，即进图面板实际使用的力智/物魔攻百分比
+// 合计 = 输入框百分比 + 职业被动百分比 + 贴膜词条百分比 + 自定义微调百分比，即进图面板实际使用的力智/物魔攻百分比
 const customIntPercent = computed(() => customDraft.value.intPercent || 0)
 const customAtkPercent = computed(() => customDraft.value.atkPercent || 0)
-const quickIntGrand = computed(() => quickIntApplied.value + filmIntPercent.value + customIntPercent.value)
-const quickAtkGrand = computed(() => quickAtkApplied.value + filmAtkPercent.value + customAtkPercent.value)
+// 当前页签对应的职业被动百分比（站街生效、自动计入）
+const classPassivePercentOfTab = computed(() => (quickTab.value === 'int' ? props.classIntPercent : props.classAtkPercent))
+const quickIntGrand = computed(() => quickIntApplied.value + props.classIntPercent + filmIntPercent.value + customIntPercent.value)
+const quickAtkGrand = computed(() => quickAtkApplied.value + props.classAtkPercent + filmAtkPercent.value + customAtkPercent.value)
 
 // 微调摘要：只列出非 0 项，方便确认改了什么
 const customSummaryText = computed(() => {
