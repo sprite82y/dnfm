@@ -197,11 +197,10 @@
                   placeholder="例如 3000"
                 />
               </div>
-              <div class="form-text">技能按 {{ DAMAGE_SKILL_ATTACK_RATE }}% × 物魔攻倍率计算。</div>
             </div>
 
             <h6 class="text-uppercase text-muted small fw-bold mb-3">伤害词条</h6>
-            <div class="row g-3 mb-1">
+            <div class="row g-3 mb-4">
               <div class="col-sm-6 col-xl-4">
                 <label class="form-label" for="yellowDamage">伤害（黄字）</label>
                 <div class="input-group">
@@ -248,12 +247,9 @@
                 </div>
               </div>
             </div>
-            <p class="form-text mb-4">
-              异常伤害与黄字、白字同类：多个异常伤害词条先加算，再作为独立乘区与其他词条相乘。
-            </p>
 
             <h6 class="text-uppercase text-muted small fw-bold mb-3">暴击词条</h6>
-            <div class="row g-3 mb-1">
+            <div class="row g-3 mb-4">
               <div class="col-sm-6">
                 <label class="form-label" for="critRate">暴击率</label>
                 <div class="input-group">
@@ -286,12 +282,9 @@
                 </div>
               </div>
             </div>
-            <p class="form-text mb-4">
-              基础暴伤 +{{ BASE_CRIT_DAMAGE_BONUS_RATE }}%，面板未计算；例如面板 +100% 时，实际暴击伤害为 1 × (1 + {{ BASE_CRIT_DAMAGE_BONUS_RATE }}% + 100%)。
-            </p>
 
             <h6 class="text-uppercase text-muted small fw-bold mb-3">属性词条</h6>
-            <div class="row g-3 mb-1">
+            <div class="row g-3 mb-4">
               <div class="col-sm-6">
                 <label class="form-label" for="elementalStrength">属性强化（属强）</label>
                 <input
@@ -331,9 +324,6 @@
                 </div>
               </div>
             </div>
-            <p class="form-text mb-4">
-              有效属强 = 属强 - 属抗；属强乘区 = 1 + {{ ELEMENT_ATTACK_BASE_DAMAGE_RATE }}% + 有效属强 / {{ ELEMENT_STRENGTH_PER_100_PERCENT }}（默认按有属性攻击计算）。属性白字即属性伤害，按团武属强算法：实际值 = 属性白字 × 属强乘区，计入白字乘区。
-            </p>
 
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
               <h6 class="text-uppercase text-muted small fw-bold mb-0">技攻</h6>
@@ -431,10 +421,6 @@
                 计入技能buff技攻（进图主动释放后生效，站街不计算）
               </label>
             </div>
-            <p class="form-text mb-2">
-              站街技攻为面板总技攻，技能被动技攻会从站街技攻中折算基础装备技攻；额外技攻用于补充未包含在站街面板中的装备/触发类技攻，已包含在站街技攻中时不要重复填写。
-            </p>
-
             <div
               v-for="(entry, index) in input.skillAttackEntries"
               :key="entry.id"
@@ -460,7 +446,6 @@
                 删除
               </button>
             </div>
-            <p class="form-text mb-2">多条额外技攻按 (1 + 技攻a) × (1 + 技攻b) × … 乘算，与装备技攻乘算口径一致。</p>
             <div v-if="result" class="rounded-3 border border-secondary-subtle bg-light p-2 mb-3 small text-muted">
               技攻乘区 ×{{ formatFactor(result.skillAttackMultiplier) }} ｜
               装备技攻 +{{ formatPercent(result.skillAttackBreakdown.equipmentSkillAttack) }} ｜
@@ -890,8 +875,8 @@
                 <ul class="list-unstyled small d-flex flex-column gap-2">
                   <li><strong>黄字乘区</strong> = 1 + 伤害 / 100</li>
                   <li><strong>白字乘区</strong> = 1 + (附加伤害 + 属性白字 × 属强乘区) / 100</li>
-                  <li><strong>异常伤害乘区</strong> = 1 + 异常伤害 / 100</li>
-                  <li><strong>暴击乘区</strong> = 1 + 暴击率 / 100 × ({{ BASE_CRIT_DAMAGE_BONUS_RATE }}% + 暴击伤害提升) / 100</li>
+                  <li><strong>异常伤害乘区</strong> = 1 + 异常伤害 / 100（多个异常词条先加算）</li>
+                  <li><strong>暴击乘区</strong> = 1 + 暴击率 / 100 × ({{ BASE_CRIT_DAMAGE_BONUS_RATE }}% + 暴击伤害提升) / 100（面板暴伤不含基础 {{ BASE_CRIT_DAMAGE_BONUS_RATE }}%）</li>
                   <li><strong>属强乘区</strong> = 1 + {{ ELEMENT_ATTACK_BASE_DAMAGE_RATE }}% + (属强 − 属抗) / {{ ELEMENT_STRENGTH_PER_100_PERCENT }}（默认按有属性攻击计算）</li>
                 </ul>
               </div>
@@ -900,6 +885,7 @@
                   <li><strong>额外技攻</strong> = Π(1 + 额外技攻_i / 100) − 1</li>
                   <li><strong>装备技攻</strong> = (1 + 站街技攻 / 100) ÷ (1 + 技能被动技攻 / 100) × (1 + 额外技攻) − 1</li>
                   <li><strong>技能技攻</strong> = 1 + 技能被动技攻 / 100 + 技能buff技攻 / 100（勾选计入时）</li>
+                  <li class="text-muted">额外技攻只补充未包含在站街技攻中的装备 / 触发类技攻，已包含时不要重复填写。</li>
                   <li><strong>技攻乘区</strong> = (1 + 装备技攻) × 技能技攻</li>
                   <li><strong>最终倍率</strong> = 黄字乘区 × 白字乘区 × 异常伤害乘区 × 暴击乘区 × 属强乘区 × 技攻乘区</li>
                   <li><strong>技能预期伤害</strong> = {{ panelResult ? '进图物魔攻' : '攻击力' }} × {{ DAMAGE_SKILL_ATTACK_RATE }}% × 最终倍率</li>
