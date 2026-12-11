@@ -89,8 +89,8 @@ export const CLASS_GROUPS = [
     key: 'fighter',
     label: '格斗家（女）',
     branches: [
-      branch('striker', '散打'),
-      branch('nengland', '气功师')
+      branch('striker', '武神'),
+      branch('nengland', '百花')
     ]
   },
   {
@@ -138,7 +138,7 @@ export const CLASS_GROUPS = [
           { key: 'elementalist-dianran', label: '元素点燃', stats: { intPercent: 13 }, defaultActive: true }
         ]
       },
-      branch('witch', '魔道学者'),
+      branch('witch', '魔道学者（井盖）'),
       branch('battle-mage', '战斗法师'),
       branch('enchantress', '小魔女')
     ]
@@ -147,7 +147,7 @@ export const CLASS_GROUPS = [
     key: 'priest',
     label: '圣职者（男）',
     branches: [
-      branch('paladin', '圣骑士'),
+      branch('paladin', '圣骑士（奶爸）'),
       branch('monk', '蓝拳圣使')
     ]
   },
@@ -155,9 +155,11 @@ export const CLASS_GROUPS = [
     key: 'female-priest',
     label: '圣职者（女）',
     branches: [
-      branch('female-paladin', '圣骑士（女）'),
-      branch('female-monk', '蓝拳圣使（女）'),
-      branch('exorcist', '驱魔师（龙女）')
+      branch('female-paladin', '圣骑士（奶妈）'),
+      branch('female-justice', '正义审判者（团长）'),
+      branch('exorcist', '驱魔师（龙女）'),
+      branch('female-purifier', '除恶者（四姨）'),
+      branch('female-monk', '女蓝拳')
     ]
   },
   {
@@ -165,7 +167,6 @@ export const CLASS_GROUPS = [
     label: '魔枪士',
     branches: [
       branch('vanguard', '征战者'),
-      branch('duelist', '决战者'),
       branch('dark-lancer', '暗枪士')
     ]
   },
@@ -173,9 +174,8 @@ export const CLASS_GROUPS = [
     key: 'dark-fighter',
     label: '暗夜使者',
     branches: [
-      branch('rogue', '刺客'),
-      branch('ninja', '忍者'),
-      branch('dark-star', '暗星')
+      branch('rogue', '刺客（暗星）'),
+      branch('ninja', '忍者')
     ]
   }
 ]

@@ -480,9 +480,8 @@
                 💾 保存当前词条
               </button>
             </div>
-            <div class="d-flex justify-content-between align-items-center gap-2 mt-2 small">
-              <span class="text-muted">已保存 {{ savedRecords.length }}/{{ MAX_SAVED_DAMAGE_RECORDS }} 条</span>
-              <span v-if="saveFeedback" class="text-success text-end">{{ saveFeedback }}</span>
+            <div v-if="saveFeedback" class="mt-2 small text-end">
+              <span class="text-success">{{ saveFeedback }}</span>
             </div>
           </div>
         </div>
@@ -569,10 +568,7 @@
               </div>
 
               <div class="rounded-3 border border-secondary-subtle bg-light p-3 mt-4 small text-muted">
-                <div class="d-flex flex-wrap gap-3">
-                  <span>基础技能伤害：<strong class="text-dark">{{ skillDamage === null ? '—' : formatNumber(skillDamage) }}</strong></span>
-                  <span>计算方式：{{ panelResult ? '进图物魔攻' : '攻击力' }} × {{ DAMAGE_SKILL_ATTACK_RATE }}% × 最终倍率</span>
-                </div>
+                基础技能伤害：<strong class="text-dark">{{ skillDamage === null ? '—' : formatNumber(skillDamage) }}</strong>
               </div>
             </template>
           </div>
@@ -657,19 +653,6 @@
                 </table>
               </div>
 
-              <div class="mt-3 pt-3 border-top small text-muted">
-                <div class="d-flex flex-wrap gap-3">
-                  <span>
-                    进图力智校验：{{ formatNumber(reportConversion.baseInt) }} × (1 + {{ formatPercent(reportIntPercent) }}) =
-                    <span class="text-dark fw-semibold">{{ formatNumber(panelResult.newPanelInt) }}</span>
-                  </span>
-                  <span>
-                    进图物魔攻校验：{{ formatNumber(panelResult.newPanelInt) }} ÷ {{ STAT_PANEL_DIVISOR }} × {{ formatNumber(reportConversion.baseAtk) }} × (1 + {{ formatPercent(reportAtkPercent) }}) =
-                    <span class="text-dark fw-semibold">{{ formatNumber(panelResult.newPanelAtk) }}</span>
-                  </span>
-                </div>
-              </div>
-
               <hr class="my-4">
 
               <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
@@ -710,7 +693,7 @@
                     </tbody>
                   </table>
                   <p class="text-muted small mb-0">
-                    站街技攻与技能被动技攻取自上方「技攻」区，贴膜技攻取自贴膜选择；想把龙鳞套技攻计入最终倍率，可把
+                    想把龙鳞套技攻计入最终倍率，可把
                     {{ dragonResult ? formatIntegerPercent(dragonResult.setSkillAttack) : '—' }}
                     作为一条额外技攻填入上方技攻区。
                   </p>
@@ -920,14 +903,14 @@
                   <li><strong>技攻乘区</strong> = (1 + 装备技攻) × 技能技攻</li>
                   <li><strong>最终倍率</strong> = 黄字乘区 × 白字乘区 × 异常伤害乘区 × 暴击乘区 × 属强乘区 × 技攻乘区</li>
                   <li><strong>技能预期伤害</strong> = {{ panelResult ? '进图物魔攻' : '攻击力' }} × {{ DAMAGE_SKILL_ATTACK_RATE }}% × 最终倍率</li>
-                  <li class="text-muted">以上百分比均按「%」填写，例如 20 表示 20%。贴膜固定属性已包含在站街面板中，只计入词条1/词条2的进图属性。</li>
+                  <li class="text-muted">以上百分比均按「%」填写，例如 20 表示 20%。</li>
                 </ul>
               </div>
             </div>
             <div class="border-top mt-3 pt-3 small text-muted">
               <div><strong>进图力智</strong> = (基础力智 + 贴膜固定力智) × (1 + 力智% / 100 + 贴膜力智% / 100)</div>
               <div><strong>进图物魔攻</strong> = (进图力智 ÷ 250) × (基础物魔攻 + 贴膜固定物魔攻) × (1 + 物魔攻% / 100 + 贴膜物魔攻% / 100)</div>
-              <div class="mt-1">贴膜暴击值按 {{ CRIT_VALUE_PER_CRIT_RATE }} 换算暴击率；CD类、特定技能强化和刷新暂不支持计算。</div>
+              <div class="mt-1">贴膜暴击值按 {{ CRIT_VALUE_PER_CRIT_RATE }} 换算暴击率。</div>
             </div>
           </div>
         </div>
@@ -1039,7 +1022,7 @@ import {
 import { CRIT_VALUE_PER_CRIT_RATE, FILM_SLOTS } from '../constants/filmData'
 import { calculateDamageDifferenceRate, calculateDamageMultiplier } from '../utils/damageCalculator'
 import { aggregateFilmStats, calculateFilmPanel, createCustomStats, createEmptyCustomAdjustments, createFilmSelections, mergeFilmStats, normalizeCustomAdjustments, normalizeFilmSelections } from '../utils/filmCalculator'
-import { BUFF_SKILL_ATTACK_PRESETS, DRAGON_SCALE, MAGIC_SEAL_STATS, PASSIVE_SKILL_ATTACK_PRESETS, STAT_PANEL_DIVISOR } from '../constants/statData'
+import { BUFF_SKILL_ATTACK_PRESETS, DRAGON_SCALE, MAGIC_SEAL_STATS, PASSIVE_SKILL_ATTACK_PRESETS } from '../constants/statData'
 import {
   calculateDragonProgress,
   calculateDragonScaleSkillAttack,
