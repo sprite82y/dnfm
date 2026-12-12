@@ -1010,7 +1010,7 @@ import {
   MAX_CRIT_RATE
 } from '../constants/damageData'
 import { CRIT_VALUE_PER_CRIT_RATE, FILM_SLOTS } from '../constants/filmData'
-import { calculateDamageDifferenceRate, calculateDamageMultiplier } from '../utils/damageCalculator'
+import { calculateDamageDifferenceRate, calculateDamageMultiplier, calculateExpectedDamage } from '../utils/damageCalculator'
 import { aggregateFilmStats, calculateFilmPanel, createCustomStats, createEmptyCustomAdjustments, createFilmSelections, mergeFilmStats, normalizeCustomAdjustments, normalizeFilmSelections } from '../utils/filmCalculator'
 import { BUFF_SKILL_ATTACK_PRESETS, DRAGON_SCALE, MAGIC_SEAL_STATS, PASSIVE_SKILL_ATTACK_PRESETS, calculateGraduationGaps } from '../constants/statData'
 import {
@@ -1113,8 +1113,7 @@ const quickClassOptions = computed(() => {
     options.push({
       groupKey: item.groupKey,
       branchKey: item.branchKey,
-      label: branch.label,
-      count: Number.isFinite(item.count) ? item.count : 0
+      label: branch.label
     })
   }
   rankClassUsage(classUsageEvents.value).forEach(push)
@@ -1289,9 +1288,15 @@ const panelResult = computed(() => {
   })
 })
 
+const effectiveAttack = computed(() => (panelResult.value ? panelResult.value.newPanelAtk : null))
+
 const result = computed(() => {
   if (validationMessage.value) return null
-  return calculateDamageMultiplier(multiplierInput.value)
+  // 有进图面板时用统一的预期伤害算法（连带算出 skillDamage）；否则只算各乘区
+  if (effectiveAttack.value !== null) {
+    return calculateExpectedDamage({ attack: effectiveAttack.value, ...multiplierInput.value })
+  }
+  return { ...calculateDamageMultiplier(multiplierInput.value), skillDamage: null, expectedDamage: null }
 })
 
 // 进图力智相对站街力智的变化率
@@ -1391,17 +1396,9 @@ const dragonProgress = computed(() => {
   })
 })
 
-const effectiveAttack = computed(() => (panelResult.value ? panelResult.value.newPanelAtk : null))
+const skillDamage = computed(() => (result.value ? result.value.skillDamage : null))
 
-const skillDamage = computed(() => {
-  if (effectiveAttack.value === null) return null
-  return (effectiveAttack.value * DAMAGE_SKILL_ATTACK_RATE) / 100
-})
-
-const expectedDamage = computed(() => {
-  if (!result.value || skillDamage.value === null) return null
-  return skillDamage.value * result.value.finalMultiplier
-})
+const expectedDamage = computed(() => (result.value ? result.value.expectedDamage : null))
 
 const totalYellowDamage = computed(() => valueOrZero(input.value.yellowDamage) + combinedStats.value.damageBonus)
 const totalWhiteDamage = computed(() => valueOrZero(input.value.whiteDamage) + combinedStats.value.additionalDamage)
@@ -1583,18 +1580,15 @@ const getRecordAttack = (record) => {
   return isValidNumber(record.attack) && record.attack > 0 ? record.attack : null
 }
 
-const getRecordExpectedDamage = (record, result) => {
-  const attack = getRecordAttack(record)
-  if (attack === null) return null
-  return (attack * DAMAGE_SKILL_ATTACK_RATE) / 100 * result.finalMultiplier
-}
-
 const savedRecordRows = computed(() => savedRecords.value.map(record => {
   const filmStats = getRecordFilmStats(record)
   // 词条概要展示实际参与计算的数值（已叠加贴膜/微调/职业主动的暴击率·暴伤）
   const totals = getRecordMultiplierInput(record)
-  const result = calculateDamageMultiplier(totals)
-  const recordExpectedDamage = getRecordExpectedDamage(record, result)
+  const recordAttack = getRecordAttack(record)
+  const result = recordAttack !== null
+    ? calculateExpectedDamage({ attack: recordAttack, ...totals })
+    : calculateDamageMultiplier(totals)
+  const recordExpectedDamage = result.expectedDamage ?? null
   const current = currentSummary.value
   const extraSkillAttackCount = record.skillAttackEntries.filter(value => value > 0).length
   const filmCount = filmStats.selectedSlotCount
