@@ -27,7 +27,6 @@
             <div class="mb-4">
               <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                 <h6 class="text-uppercase text-muted small fw-bold mb-0">职业选择</h6>
-                <span class="badge text-bg-success">主动：进图生效</span>
               </div>
               <div class="row g-3">
                 <div class="col-sm-6">
@@ -55,6 +54,18 @@
                     <option v-for="item in (classGroup ? classGroup.branches : [])" :key="item.key" :value="item.key">{{ item.label }}</option>
                   </select>
                 </div>
+              </div>
+              <div v-if="quickClassOptions.length" class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                <button
+                  v-for="item in quickClassOptions"
+                  :key="`${item.groupKey}-${item.branchKey}`"
+                  type="button"
+                  class="badge quick-class-badge border-0"
+                  :class="classSelection.groupKey === item.groupKey && classSelection.branchKey === item.branchKey ? 'text-bg-success' : 'text-bg-light text-secondary'"
+                  @click="selectQuickClass(item)"
+                >
+                  {{ item.label }}
+                </button>
               </div>
               <div v-if="classBranch" class="rounded-3 border border-secondary-subtle bg-light p-2 mt-2 small">
                 <div class="d-flex justify-content-between align-items-center mb-1">
@@ -1023,6 +1034,13 @@ import {
   findClassGroup,
   sumSkillStats
 } from '../constants/classData'
+import {
+  DEFAULT_QUICK_CLASSES,
+  loadClassUsage,
+  persistClassUsage,
+  rankClassUsage,
+  recordClassUsage
+} from '../utils/classUsage'
 
 let nextSkillAttackEntryId = 1
 
@@ -1080,6 +1098,29 @@ const graduationSummaryText = computed(() => {
 // 职业选择：大类 + 转职；主动技能勾选状态随记录保存
 const classSelection = ref(createEmptyClassSelection())
 const classActiveToggles = ref({})
+// 最近 3 天的职业选择记录：把最常用的 3 个职业顶到快捷按钮，其余用默认职业补齐
+const classUsageEvents = ref(loadClassUsage())
+const quickClassOptions = computed(() => {
+  const limit = DEFAULT_QUICK_CLASSES.length
+  const seen = new Set()
+  const options = []
+  const push = (item) => {
+    const key = `${item.groupKey}/${item.branchKey}`
+    if (seen.has(key) || options.length >= limit) return
+    const branch = findClassBranch(item.groupKey, item.branchKey)
+    if (!branch) return
+    seen.add(key)
+    options.push({
+      groupKey: item.groupKey,
+      branchKey: item.branchKey,
+      label: branch.label,
+      count: Number.isFinite(item.count) ? item.count : 0
+    })
+  }
+  rankClassUsage(classUsageEvents.value).forEach(push)
+  DEFAULT_QUICK_CLASSES.forEach(push)
+  return options
+})
 // 被动/主动技能默认显示“简要”（仅合计），一个“详情”按钮统一展开逐条技能
 const showSkillDetails = ref(false)
 const classGroup = computed(() => findClassGroup(classSelection.value.groupKey))
@@ -1716,6 +1757,30 @@ const applyClassSkillAutoFill = () => {
   input.value.buffSkillAttackActive = classActiveStats.value.skillAttack > 0
 }
 
+// 切换到指定职业（重置主动技能勾选为默认项并回填技攻）
+const applyClassBranch = (groupKey, branchKey) => {
+  classSelection.value = { groupKey, branchKey }
+  const branch = findClassBranch(groupKey, branchKey)
+  const toggles = {}
+  ;(branch && branch.activeSkills ? branch.activeSkills : []).forEach(skill => {
+    if (skill.defaultActive) toggles[skill.key] = true
+  })
+  classActiveToggles.value = toggles
+  applyClassSkillAutoFill()
+}
+
+// 记录一次职业选择（最近 3 天用于生成常用职业快捷按钮）
+const recordClassChoice = (groupKey, branchKey) => {
+  if (!groupKey || !branchKey) return
+  classUsageEvents.value = recordClassUsage(classUsageEvents.value, { groupKey, branchKey })
+  persistClassUsage(classUsageEvents.value)
+}
+
+const selectQuickClass = (item) => {
+  applyClassBranch(item.groupKey, item.branchKey)
+  recordClassChoice(item.groupKey, item.branchKey)
+}
+
 const onClassBranchChange = () => {
   const branch = classBranch.value
   if (!branch) {
@@ -1728,6 +1793,7 @@ const onClassBranchChange = () => {
   })
   classActiveToggles.value = toggles
   applyClassSkillAutoFill()
+  recordClassChoice(classSelection.value.groupKey, classSelection.value.branchKey)
 }
 
 const requestSave = () => {
@@ -1750,6 +1816,7 @@ const handleSaveShortcut = (event) => {
 }
 
 onMounted(() => window.addEventListener('keydown', handleSaveShortcut))
+onMounted(() => persistClassUsage(classUsageEvents.value))
 onBeforeUnmount(() => window.removeEventListener('keydown', handleSaveShortcut))
 onBeforeUnmount(() => { if (copyFeedbackTimer) clearTimeout(copyFeedbackTimer) })
 
@@ -2124,5 +2191,10 @@ const resetInput = () => {
   font-weight: 600;
   border-radius: 0.25rem;
   padding: 0 0.2rem;
+}
+/* 职业快速选择标签 */
+.quick-class-badge {
+  font-size: 0.72rem;
+  cursor: pointer;
 }
 </style>

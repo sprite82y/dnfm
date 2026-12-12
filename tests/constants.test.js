@@ -40,6 +40,13 @@ import {
   BUFF_SKILL_ATTACK_PRESETS,
   calculateGraduationGaps
 } from '../src/constants/statData.js'
+import {
+  CLASS_USAGE_WINDOW_MS,
+  DEFAULT_QUICK_CLASSES,
+  pruneClassUsage,
+  rankClassUsage,
+  recordClassUsage
+} from '../src/utils/classUsage.js'
 import { CRIT_VALUE_PER_CRIT_RATE, FILM_GROUPS, FILM_SLOTS } from '../src/constants/filmData.js'
 import {
   aggregateFilmStats,
@@ -453,6 +460,30 @@ test('装备毕业提升空间按部位当前档位与最高档位求差', () =>
 
   // 无快速选择状态时返回空结构
   assert.deepEqual(calculateGraduationGaps(null), { int: { rows: [], total: 0 }, atk: { rows: [], total: 0 } })
+})
+
+test('职业使用记录只保留最近 3 天并按次数排序', () => {
+  const now = 10 * CLASS_USAGE_WINDOW_MS
+  const day = 24 * 60 * 60 * 1000
+  const events = [
+    { groupKey: 'swordman', branchKey: 'berserker', ts: now - 1 * day },
+    { groupKey: 'swordman', branchKey: 'blade', ts: now - 2 * day },
+    { groupKey: 'swordman', branchKey: 'blade', ts: now - 1 * day },
+    { groupKey: 'swordman', branchKey: 'blade', ts: now - 3 * day - 1 }, // 超过 3 天，淘汰
+    { groupKey: 'female-swordman', branchKey: 'blade-dancer', ts: now }
+  ]
+  assert.equal(pruneClassUsage(events, now).length, 4)
+
+  const ranked = rankClassUsage(events, now)
+  assert.equal(ranked[0].branchKey, 'blade')
+  assert.equal(ranked[0].count, 2)
+
+  const next = recordClassUsage(events, { groupKey: 'swordman', branchKey: 'berserker' }, now)
+  assert.ok(next.every(event => now - event.ts <= CLASS_USAGE_WINDOW_MS))
+  assert.equal(next.filter(event => event.branchKey === 'berserker').length, 2)
+
+  // 默认快捷职业固定为 狂战士 / 剑魂 / 刃影
+  assert.deepEqual(DEFAULT_QUICK_CLASSES.map(item => item.branchKey), ['berserker', 'blade', 'blade-dancer'])
 })
 
 test('由站街面板倒推基础力智与基础物魔攻', () => {
