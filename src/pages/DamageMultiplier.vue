@@ -184,21 +184,6 @@
               <div class="mt-1 text-muted">贴膜固定属性已包含在站街面板中，本页只叠加词条1/词条2；CD类、特定技能强化和刷新暂不支持计算。</div>
             </div>
 
-            <div v-if="!panelResult" class="mb-4">
-              <label class="form-label" for="attack">攻击力（未填写站街面板时手动使用）</label>
-              <div class="input-group">
-                <input
-                  id="attack"
-                  v-model.number="input.attack"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  class="form-control"
-                  placeholder="例如 3000"
-                />
-              </div>
-            </div>
-
             <h6 class="text-uppercase text-muted small fw-bold mb-3">伤害词条</h6>
             <div class="row g-3 mb-4">
               <div class="col-sm-6 col-xl-4">
@@ -497,8 +482,8 @@
                     <div class="fs-2 fw-bold text-success">{{ expectedDamage === null ? '—' : formatInteger(expectedDamage) }}</div>
                     <div class="small text-muted mt-1">
                       {{ expectedDamage === null
-                        ? '填写站街面板或攻击力后自动计算'
-                        : `${panelResult ? '进图物魔攻' : '攻击力'} ${formatNumber(effectiveAttack)} × ${DAMAGE_SKILL_ATTACK_RATE}% × ${formatMultiplier(result.finalMultiplier)}` }}
+                        ? '填写完整站街面板后自动计算'
+                        : `进图物魔攻 ${formatNumber(effectiveAttack)} × ${DAMAGE_SKILL_ATTACK_RATE}% × ${formatMultiplier(result.finalMultiplier)}` }}
                     </div>
                   </div>
                 </div>
@@ -896,7 +881,7 @@
                   <li class="text-muted">额外技攻只补充未包含在站街技攻中的装备 / 触发类技攻，已包含时不要重复填写。</li>
                   <li><strong>技攻乘区</strong> = (1 + 装备技攻) × 技能技攻</li>
                   <li><strong>最终倍率</strong> = 黄字乘区 × 白字乘区 × 异常伤害乘区 × 暴击乘区 × 属强乘区 × 技攻乘区</li>
-                  <li><strong>技能预期伤害</strong> = {{ panelResult ? '进图物魔攻' : '攻击力' }} × {{ DAMAGE_SKILL_ATTACK_RATE }}% × 最终倍率</li>
+                  <li><strong>技能预期伤害</strong> = 进图物魔攻 × {{ DAMAGE_SKILL_ATTACK_RATE }}% × 最终倍率</li>
                   <li class="text-muted">以上百分比均按「%」填写，例如 20 表示 20%。</li>
                 </ul>
               </div>
@@ -1047,7 +1032,6 @@ const createSkillAttackEntry = (value = 0) => ({
 })
 
 const createEmptyInput = () => ({
-  attack: null,
   panelInt: null,
   panelAtk: null,
   intPercent: 0,
@@ -1158,10 +1142,6 @@ const percentFields = [
 
 // 仅在用户确实填了非法内容时给出红字提示；留空按 0 处理
 const validationMessage = computed(() => {
-  const attack = input.value.attack
-  if (!isBlank(attack) && (!isValidNumber(attack) || attack <= 0)) {
-    return '攻击力需为大于 0 的数字'
-  }
   for (const { key, label } of percentFields) {
     const value = input.value[key]
     if (isBlank(value)) continue
@@ -1370,12 +1350,7 @@ const dragonProgress = computed(() => {
   })
 })
 
-const hasValidAttack = computed(() => isValidNumber(input.value.attack) && input.value.attack > 0)
-
-const effectiveAttack = computed(() => {
-  if (panelResult.value) return panelResult.value.newPanelAtk
-  return hasValidAttack.value ? input.value.attack : null
-})
+const effectiveAttack = computed(() => (panelResult.value ? panelResult.value.newPanelAtk : null))
 
 const skillDamage = computed(() => {
   if (effectiveAttack.value === null) return null
@@ -1501,7 +1476,6 @@ const skillAttackDetail = computed(() => {
 })
 
 const hasAnyInput = computed(() => {
-  if (!isBlank(input.value.attack)) return true
   if ([input.value.panelInt, input.value.panelAtk].some(value => !isBlank(value))) return true
   if (percentFields.some(({ key }) => !isBlank(input.value[key]) && input.value[key] !== 0)) return true
   if (filmStats.value.selectedSlotCount > 0) return true
@@ -1650,8 +1624,8 @@ const formatSkillStats = (stats) => {
 const comparisonTone = (rate) => rate > 0 ? 'text-success' : rate < 0 ? 'text-danger' : 'text-muted'
 
 const comparisonTitle = (record) => {
-  if (record.expectedDamage === null) return '该记录未填写攻击力，无法计算预期伤害'
-  if (expectedDamage.value === null) return '当前未填写攻击力，无法比较'
+  if (record.expectedDamage === null) return '该记录缺少完整站街面板，无法计算预期伤害'
+  if (expectedDamage.value === null) return '当前未填写完整站街面板，无法比较'
   return `该记录预期伤害 ${formatInteger(record.expectedDamage)}，当前预期伤害 ${formatInteger(expectedDamage.value)}`
 }
 
@@ -1687,7 +1661,6 @@ const removeSkillAttackEntry = (index) => {
 const createRecord = () => ({
   id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
   savedAt: Date.now(),
-  attack: isBlank(input.value.attack) ? null : input.value.attack,
   panelInt: isBlank(input.value.panelInt) ? null : input.value.panelInt,
   panelAtk: isBlank(input.value.panelAtk) ? null : input.value.panelAtk,
   intPercent: valueOrZero(input.value.intPercent),
@@ -1782,7 +1755,6 @@ onBeforeUnmount(() => { if (copyFeedbackTimer) clearTimeout(copyFeedbackTimer) }
 
 const applyRecord = (record) => {
   input.value = {
-    attack: record.attack,
     panelInt: Number.isFinite(record.panelInt) ? record.panelInt : null,
     panelAtk: Number.isFinite(record.panelAtk) ? record.panelAtk : null,
     intPercent: Number.isFinite(record.intPercent) ? record.intPercent : 0,
