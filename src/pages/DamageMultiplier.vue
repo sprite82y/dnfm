@@ -570,6 +570,13 @@
               <p class="text-muted mb-0">填写完整站街面板（力智、物魔攻、力智%、物魔攻%）后显示分析报告</p>
             </div>
             <template v-else>
+              <div v-if="hasGraduationGaps" class="rounded-3 border border-warning-subtle bg-warning-subtle p-3 mb-3">
+                <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2">
+                  <span class="fw-semibold text-warning-emphasis">🎯 装备毕业提升空间</span>
+                  <span class="small text-muted">按上方「快速选择」各部位当前品级统计</span>
+                </div>
+                <div class="mt-1 small text-warning-emphasis">{{ graduationSummaryText }}</div>
+              </div>
               <div class="row g-3 mb-3">
                 <div class="col-sm-6">
                   <div class="h-100 rounded-3 border border-primary-subtle bg-primary-subtle p-3">
@@ -752,7 +759,8 @@
                     </div>
                     <p v-if="dragonProgress" class="text-muted small mt-3 mb-0">
                       达到满技攻还需 <strong>{{ formatNumber(dragonProgress.capBaseInt) }}</strong> 点基础力智，或提升
-                      <strong>{{ formatPercent(dragonProgress.capEquipmentSkillAttack) }}</strong> 装备技攻。
+                      <strong>{{ formatPercent(dragonProgress.capEquipmentSkillAttack) }}</strong> 装备技攻<span v-if="dragonProgress.capIntPercent > 0">，或提升
+                      <strong>{{ formatPercent(dragonProgress.capIntPercent) }}</strong> 力智加成</span>。
                     </p>
                   </template>
                   <div v-else class="text-center py-4 text-muted">
@@ -1008,7 +1016,7 @@ import {
 import { CRIT_VALUE_PER_CRIT_RATE, FILM_SLOTS } from '../constants/filmData'
 import { calculateDamageDifferenceRate, calculateDamageMultiplier } from '../utils/damageCalculator'
 import { aggregateFilmStats, calculateFilmPanel, createCustomStats, createEmptyCustomAdjustments, createFilmSelections, mergeFilmStats, normalizeCustomAdjustments, normalizeFilmSelections } from '../utils/filmCalculator'
-import { BUFF_SKILL_ATTACK_PRESETS, DRAGON_SCALE, MAGIC_SEAL_STATS, PASSIVE_SKILL_ATTACK_PRESETS } from '../constants/statData'
+import { BUFF_SKILL_ATTACK_PRESETS, DRAGON_SCALE, MAGIC_SEAL_STATS, PASSIVE_SKILL_ATTACK_PRESETS, calculateGraduationGaps } from '../constants/statData'
 import {
   calculateDragonProgress,
   calculateDragonScaleSkillAttack,
@@ -1073,6 +1081,18 @@ const combinedStats = computed(() => mergeFilmStats(filmStats.value, customStats
 const showFilmQuickSelect = ref(false)
 // 快速选择里力智/物魔攻百分比的勾选状态：随保存记录一起保存，导入时恢复
 const quickSelectState = ref(null)
+// 装备毕业提升空间：按各部位当前品级，统计升到最高档还差的力智%/物魔攻%
+const graduationGaps = computed(() => calculateGraduationGaps(quickSelectState.value))
+const hasGraduationGaps = computed(() => graduationGaps.value.int.total > 0 || graduationGaps.value.atk.total > 0)
+const formatGapPercent = (value) => `${Number.isInteger(value) ? value : Math.round(value * 100) / 100}%`
+const formatGradRow = (row) => `${row.label} ${row.currentLabel}→${row.maxLabel} +${formatGapPercent(row.gap)}`
+const graduationSummaryText = computed(() => {
+  const { int, atk } = graduationGaps.value
+  const segments = []
+  if (int.total > 0) segments.push(`力智 +${formatGapPercent(int.total)}（${int.rows.map(formatGradRow).join('、')}）`)
+  if (atk.total > 0) segments.push(`物魔攻 +${formatGapPercent(atk.total)}（${atk.rows.map(formatGradRow).join('、')}）`)
+  return segments.join('；')
+})
 // 职业选择：大类 + 转职；主动技能勾选状态随记录保存
 const classSelection = ref(createEmptyClassSelection())
 const classActiveToggles = ref({})

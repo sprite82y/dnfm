@@ -37,7 +37,8 @@ import {
   PASSIVE_SKILL_ATTACK_PRESETS,
   PERCENT_QUICK_GROUPS,
   STAT_PANEL_DIVISOR,
-  BUFF_SKILL_ATTACK_PRESETS
+  BUFF_SKILL_ATTACK_PRESETS,
+  calculateGraduationGaps
 } from '../src/constants/statData.js'
 import { CRIT_VALUE_PER_CRIT_RATE, FILM_GROUPS, FILM_SLOTS } from '../src/constants/filmData.js'
 import {
@@ -431,6 +432,29 @@ test('百分比快速选择数据保持游戏内数值', () => {
   assert.deepEqual(atkSet.map(option => option.key), intSet.map(option => option.key), '套装潜能档位 key 需跨类型一致以共享选择')
 })
 
+test('装备毕业提升空间按部位当前档位与最高档位求差', () => {
+  // 示例：上衣 史诗(60)→传世(64) +4；辅助装备 神器(30)→超凡(60) +30，合计 34%
+  const gaps = calculateGraduationGaps({
+    int: { top: 60, film: true, accessory: 30 },
+    atk: { weapon: 180, weaponCostume: true, pants: 68, film: true, earring: 80, halo: true }
+  })
+  assert.equal(gaps.int.total, 34)
+  assert.deepEqual(gaps.int.rows.map(row => [row.key, row.currentLabel, row.maxLabel, row.gap]), [
+    ['top', '史诗', '传世', 4],
+    ['accessory', '神器', '超凡', 30]
+  ])
+  assert.equal(gaps.atk.total, 0)
+  assert.deepEqual(gaps.atk.rows, [])
+
+  // 武器档位同样计入：75级7星(80)→80级高级传世(180) +100
+  const weaponGap = calculateGraduationGaps({ atk: { weapon: 80 } })
+  assert.equal(weaponGap.atk.total, 100)
+  assert.equal(weaponGap.int.total, 0)
+
+  // 无快速选择状态时返回空结构
+  assert.deepEqual(calculateGraduationGaps(null), { int: { rows: [], total: 0 }, atk: { rows: [], total: 0 } })
+})
+
 test('由站街面板倒推基础力智与基础物魔攻', () => {
   const result = calculateStatConversion({
     panelInt: 5000,
@@ -603,6 +627,10 @@ test('技能被动技攻快速档位与龙鳞成长提示计算', () => {
   assert.ok(Math.abs(progress.capEquipmentSkillAttack - expectedEquipmentSkillAttack) < 1e-9)
   assert.ok(Math.abs(progress.targetSetSkillAttack - 9500) < 1e-9)
   assert.equal(progress.capBaseInt, 1463249)
+  // 或提升力智加成（乘在当前基础力智上）到同一档：Δ进图力智 = (strength / rate) × Δ力智%
+  const capRate = 1 + 30 / 100
+  const expectedCapIntPercent = (progress.capBaseInt * capRate) / (22777 / capRate) * 100
+  assert.ok(Math.abs(progress.capIntPercent - expectedCapIntPercent) < 0.01)
 
   const nearCap = calculateDragonProgress({
     strength: 23766.18,
@@ -614,6 +642,8 @@ test('技能被动技攻快速档位与龙鳞成长提示计算', () => {
     buffCap: 10500
   })
   assert.ok(Math.abs(nearCap.capEquipmentSkillAttack - 0.2192233308759839) < 1e-9)
+  // 力智加成为 0 时 rate=1，所需提升 ≈ 234 / 23766.18 × 100
+  assert.ok(Math.abs(nearCap.capIntPercent - 0.9838) < 1e-3)
 })
 
 test('基础装备技攻、装备总技攻与最终技攻按技攻公式计算', () => {

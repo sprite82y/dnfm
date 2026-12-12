@@ -161,3 +161,42 @@ export const PERCENT_QUICK_GROUPS = {
 		},
 	],
 };
+
+// 装备毕业提升空间：按「部位单选」的当前档位与最高档位之差，统计还差的力智%/物魔攻%。
+// 只统计已选择品级/武器档位的单选部位；未选择（null）的部位视为未配置、跳过。
+// 不含贴膜固定加成、套装潜能与开关类加成。
+const GRADUATION_SLOT_KEYS = {
+	int: ["top", "accessory"],
+	atk: ["weapon", "pants", "earring"],
+};
+
+export const calculateGraduationGaps = (quickState) => {
+	const result = { int: { rows: [], total: 0 }, atk: { rows: [], total: 0 } };
+	if (!quickState || typeof quickState !== "object") return result;
+	["int", "atk"].forEach((type) => {
+		const state = quickState[type];
+		const groups = PERCENT_QUICK_GROUPS[type] || [];
+		GRADUATION_SLOT_KEYS[type].forEach((key) => {
+			const group = groups.find((item) => item.key === key);
+			if (!group || group.type !== "single" || !Array.isArray(group.options)) return;
+			// 未选择该部位时不参与检测，避免把“未配置”误判为“离毕业还差满档”
+			if (!Number.isFinite(state && state[key])) return;
+			const current = state[key];
+			const maxOption = group.options[group.options.length - 1];
+			const gap = Math.max(0, maxOption.value - current);
+			if (gap <= 0) return;
+			const currentOption = group.options.find((option) => option.value === current) || null;
+			result[type].rows.push({
+				key,
+				label: group.label,
+				current,
+				currentLabel: currentOption ? currentOption.label : "未选",
+				maxValue: maxOption.value,
+				maxLabel: maxOption.label,
+				gap,
+			});
+			result[type].total += gap;
+		});
+	});
+	return result;
+};
