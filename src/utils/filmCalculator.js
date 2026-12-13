@@ -42,6 +42,7 @@ export const createEmptyFilmStats = () => ({
   damageBonus: 0,
   additionalDamage: 0,
   critValue: 0,
+  critRate: 0,
   critDamageBonus: 0,
   skillAttack: 0,
   abnormalDamage: 0,
@@ -87,7 +88,8 @@ export const createCustomStats = (adjustments) => {
   })
   return {
     ...stats,
-    critRateIncrease: stats.critValue / CRIT_VALUE_PER_CRIT_RATE
+    // 暴击率 = 暴击值换算 + 直接填写的暴击率百分比
+    critRateIncrease: stats.critValue / CRIT_VALUE_PER_CRIT_RATE + (stats.critRate || 0)
   }
 }
 
@@ -101,7 +103,7 @@ export const mergeFilmStats = (...sources) => {
   })
   return {
     ...merged,
-    critRateIncrease: merged.critValue / CRIT_VALUE_PER_CRIT_RATE
+    critRateIncrease: merged.critValue / CRIT_VALUE_PER_CRIT_RATE + merged.critRate
   }
 }
 
@@ -137,7 +139,7 @@ export const aggregateFilmStats = (selections = {}) => {
     // 保留 6 位小数，避免 1.05 - 1 这类二进制浮点误差
     skillAttack: Math.round((skillAttackFactor - 1) * 100 * 1e6) / 1e6,
     selectedSlotCount,
-    critRateIncrease: totals.critValue / CRIT_VALUE_PER_CRIT_RATE
+    critRateIncrease: totals.critValue / CRIT_VALUE_PER_CRIT_RATE + totals.critRate
   }
 }
 
@@ -168,6 +170,6 @@ export const calculateFilmPanel = ({
     ...changed,
     baseInt: base.baseInt,
     baseAtk: base.baseAtk,
-    critRateIncrease: filmStats.critValue / CRIT_VALUE_PER_CRIT_RATE
+    critRateIncrease: filmStats.critValue / CRIT_VALUE_PER_CRIT_RATE + (filmStats.critRate || 0)
   }
 }

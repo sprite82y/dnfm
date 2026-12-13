@@ -19,6 +19,8 @@ export const CUSTOM_ADJUSTMENT_FIELDS = [
   { key: 'flatInt', label: '力智', unit: '', step: 1 },
   { key: 'flatAtk', label: '物魔攻', unit: '', step: 1 },
   { key: 'critValue', label: '暴击值', unit: '', step: 1 },
+  { key: 'critRate', label: '暴击率', unit: '%', step: 0.1 },
+  { key: 'critDamageBonus', label: '暴击伤害', unit: '%', step: 0.1 },
   { key: 'elementalStrength', label: '属强', unit: '', step: 1 },
   { key: 'damageBonus', label: '伤害（黄字）', unit: '%', step: 0.1 },
   { key: 'additionalDamage', label: '附加伤害（白字）', unit: '%', step: 0.1 },

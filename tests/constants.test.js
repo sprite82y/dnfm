@@ -1124,7 +1124,7 @@ test('贴膜固定/百分比属性计算进图力智与物魔攻', () => {
 test('自定义微调默认全为 0，并允许负数', () => {
   const empty = createEmptyCustomAdjustments()
   assert.deepEqual(Object.values(empty), Object.values(empty).map(() => 0))
-  assert.equal(Object.keys(empty).length, 8)
+  assert.equal(Object.keys(empty).length, 10)
 
   const normalized = normalizeCustomAdjustments({
     flatInt: -100,
@@ -1170,6 +1170,18 @@ test('自定义微调折算为属性，暴击值按 41.4 换算暴击率', () =>
   assert.ok(Math.abs(stats.critRateIncrease - 1) < 1e-9)
   // 微调不涉及技攻等未开放项
   assert.equal(stats.skillAttack, 0)
+})
+
+test('自定义微调可直接填写暴击率与暴击伤害', () => {
+  const stats = createCustomStats({ critRate: 5, critDamageBonus: 20 })
+  assert.equal(stats.critRate, 5)
+  assert.equal(stats.critDamageBonus, 20)
+  // 直接暴击率与暴击值换算叠加
+  assert.ok(Math.abs(stats.critRateIncrease - 5) < 1e-9)
+
+  const merged = mergeFilmStats(createEmptyFilmStats(), createCustomStats({ critRate: 5, critDamageBonus: 20 }))
+  assert.ok(Math.abs(merged.critRateIncrease - 5) < 1e-9)
+  assert.equal(merged.critDamageBonus, 20)
 })
 
 test('贴膜词条与自定义微调按同名字段叠加', () => {
