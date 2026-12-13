@@ -803,13 +803,12 @@
                 「对比当前预期伤害」以当前页面输入的预期伤害为基准：正数表示该记录更高，负数表示更低。
                 词条概要中与当前页输入不一致的数值会以黄色高亮标出。
               </p>
-              <div class="table-responsive">
+              <div class="table-responsive saved-records-table">
                 <table class="table table-hover align-middle mb-0">
                   <thead class="table-light">
                     <tr>
                       <th scope="col" class="text-nowrap">保存时间</th>
-                      <th scope="col" class="text-end text-nowrap">进图物魔攻</th>
-                      <th scope="col" class="text-end text-nowrap">最终倍率</th>
+                      <th scope="col" class="text-end text-nowrap">最终倍率<br>进图物魔攻</th>
                       <th scope="col" class="text-end text-nowrap">对比当前预期伤害</th>
                       <th scope="col">词条概要</th>
                       <th scope="col" class="text-center text-nowrap">操作</th>
@@ -817,9 +816,14 @@
                   </thead>
                   <tbody>
                     <tr v-for="record in savedRecordRows" :key="record.id">
-                      <td class="text-nowrap small">{{ formatDateTime(record.savedAt) }}</td>
-                      <td class="text-end">{{ record.attackValue === null ? '—' : formatNumber(record.attackValue) }}</td>
-                      <td class="text-end fw-semibold text-success">×{{ formatMultiplier(record.result.finalMultiplier) }}</td>
+                      <td class="text-nowrap small">
+                        <div>{{ formatDateTime(record.savedAt) }}</div>
+                        <div class="text-muted" :title="record.classFullLabel">{{ record.classLabel }}</div>
+                      </td>
+                      <td class="text-end text-nowrap">
+                        <div class="fw-semibold text-success">×{{ formatMultiplier(record.result.finalMultiplier) }}</div>
+                        <div class="small text-muted">{{ record.attackValue === null ? '—' : formatNumber(record.attackValue) }}</div>
+                      </td>
                       <td class="text-end text-nowrap">
                         <span
                           v-if="record.comparisonRate === null"
@@ -849,12 +853,19 @@
                         <div>
                           技攻 站街 <span :class="{ 'summary-diff': record.diff.standingSkillAttack }">{{ formatPercent(record.standingSkillAttack) }}</span> / 被动 <span :class="{ 'summary-diff': record.diff.passiveSkillAttack }">{{ formatPercent(record.passiveSkillAttack) }}</span> / buff <span :class="{ 'summary-diff': record.diff.buffSkillAttack }">{{ formatPercent(record.buffSkillAttack) }}</span><span :class="{ 'summary-diff': record.diff.buffSkillAttackActive }">{{ record.buffSkillAttackActive ? '（计入）' : '（未计入）' }}</span> / 额外 <span :class="{ 'summary-diff': record.diff.extraSkillAttackCount }">{{ record.extraSkillAttackCount }}</span> 条 ｜ 贴膜 <span :class="{ 'summary-diff': record.diff.filmCount }">{{ record.filmCount }}</span> 处（黄字/白字/异常/暴击/属强已含贴膜加成）<span v-if="record.customAdjustmentCount > 0" :class="{ 'summary-diff': record.diff.customAdjustmentCount }"> ｜ 微调 {{ record.customAdjustmentCount }} 项</span>
                         </div>
+                        <div v-if="record.note" class="mt-1 text-break" style="white-space: pre-wrap;">备注：{{ record.note }}</div>
                       </td>
                       <td class="text-center text-nowrap">
                         <div class="btn-group btn-group-sm" role="group" aria-label="保存记录操作">
                           <button type="button" class="btn btn-outline-primary" @click="importRecord(record)">导入</button>
-                          <button type="button" class="btn btn-outline-secondary" @click="copyRecord(record)">复制</button>
                           <button type="button" class="btn btn-outline-danger" @click="removeRecord(record.id)">删除</button>
+                          <div class="btn-group btn-group-sm record-actions" role="group">
+                            <button type="button" class="btn btn-outline-secondary dropdown-toggle" aria-haspopup="true">更多</button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                              <li><button type="button" class="dropdown-item" @click="copyRecord(record)">复制</button></li>
+                              <li><button type="button" class="dropdown-item" @click="openNoteDialog(record)">备注</button></li>
+                            </ul>
+                          </div>
                         </div>
                       </td>
                     </tr>
@@ -975,6 +986,39 @@
               <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" @click="closeImportDialog">取消</button>
                 <button type="button" class="btn btn-primary" :disabled="!importJsonText.trim()" @click="confirmImport">导入</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-backdrop fade show"></div>
+      </div>
+
+      <div v-if="showNoteDialog">
+        <div
+          class="modal fade show d-block"
+          tabindex="-1"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="damageNoteTitle"
+          @click.self="closeNoteDialog"
+        >
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+              <div class="modal-header bg-primary-subtle">
+                <h5 id="damageNoteTitle" class="modal-title fw-bold">备注</h5>
+                <button type="button" class="btn-close" aria-label="关闭" @click="closeNoteDialog"></button>
+              </div>
+              <div class="modal-body">
+                <textarea
+                  v-model="noteDraft"
+                  class="form-control"
+                  rows="4"
+                  placeholder="给这条记录加个备注，会显示在词条概要里"
+                ></textarea>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" @click="closeNoteDialog">取消</button>
+                <button type="button" class="btn btn-primary" @click="confirmNote">保存备注</button>
               </div>
             </div>
           </div>
@@ -1139,6 +1183,10 @@ let copyFeedbackTimer = null
 const showImportDialog = ref(false)
 const importJsonText = ref('')
 const importError = ref('')
+// 备注弹窗
+const showNoteDialog = ref(false)
+const noteDraft = ref('')
+const noteTargetId = ref(null)
 const showOverwriteConfirm = ref(false)
 const pendingRecord = ref(null)
 
@@ -1582,6 +1630,12 @@ const getRecordAttack = (record) => {
 
 const savedRecordRows = computed(() => savedRecords.value.map(record => {
   const filmStats = getRecordFilmStats(record)
+  const recordGroup = findClassGroup(record.classSelection?.groupKey)
+  const recordBranch = findClassBranch(record.classSelection?.groupKey, record.classSelection?.branchKey)
+  const classLabel = recordBranch ? recordBranch.label : '未选择'
+  const classFullLabel = recordBranch
+    ? `${recordGroup ? `${recordGroup.label} / ` : ''}${recordBranch.label}`
+    : '未选择'
   // 词条概要展示实际参与计算的数值（已叠加贴膜/微调/职业主动的暴击率·暴伤）
   const totals = getRecordMultiplierInput(record)
   const recordAttack = getRecordAttack(record)
@@ -1602,6 +1656,8 @@ const savedRecordRows = computed(() => savedRecords.value.map(record => {
     totals,
     attackValue: getRecordAttack(record),
     expectedDamage: recordExpectedDamage,
+    classLabel,
+    classFullLabel,
     comparisonRate: calculateDamageDifferenceRate(recordExpectedDamage, expectedDamage.value),
     extraSkillAttackCount,
     filmCount,
@@ -1696,6 +1752,7 @@ const removeSkillAttackEntry = (index) => {
 const createRecord = () => ({
   id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
   savedAt: Date.now(),
+  note: '',
   panelInt: isBlank(input.value.panelInt) ? null : input.value.panelInt,
   panelAtk: isBlank(input.value.panelAtk) ? null : input.value.panelAtk,
   intPercent: valueOrZero(input.value.intPercent),
@@ -2007,6 +2064,7 @@ const resolveClassFromLabel = (labelText) => {
 const buildRecordFromRaw = (raw) => ({
   id: createRecordId(),
   savedAt: Number.isFinite(raw.savedAt) ? raw.savedAt : Date.now(),
+  note: typeof raw.note === 'string' ? raw.note : '',
   attack: isBlank(raw.attack) ? null : raw.attack,
   panelInt: Number.isFinite(raw.panelInt) ? raw.panelInt : null,
   panelAtk: Number.isFinite(raw.panelAtk) ? raw.panelAtk : null,
@@ -2148,6 +2206,30 @@ const removeRecord = (id) => {
   saveFeedback.value = '已删除 1 条保存记录'
 }
 
+const openNoteDialog = (record) => {
+  noteTargetId.value = record.id
+  noteDraft.value = typeof record.note === 'string' ? record.note : ''
+  showNoteDialog.value = true
+}
+
+const closeNoteDialog = () => {
+  showNoteDialog.value = false
+  noteDraft.value = ''
+  noteTargetId.value = null
+}
+
+const confirmNote = () => {
+  const id = noteTargetId.value
+  if (id) {
+    savedRecords.value = savedRecords.value.map(record =>
+      record.id === id ? { ...record, note: noteDraft.value.trim() } : record
+    )
+    persistDamageRecords(savedRecords.value)
+    saveFeedback.value = '已保存备注'
+  }
+  closeNoteDialog()
+}
+
 const cancelOverwrite = () => {
   showOverwriteConfirm.value = false
   pendingRecord.value = null
@@ -2190,5 +2272,24 @@ const resetInput = () => {
 .quick-class-badge {
   font-size: 0.72rem;
   cursor: pointer;
+}
+/* 已保存记录：更多操作悬停展开（表格容器放开 overflow，避免菜单被裁切） */
+.saved-records-table {
+  overflow: visible;
+}
+.record-actions {
+  position: relative;
+}
+.record-actions .dropdown-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: auto;
+  margin-top: 0.15rem;
+  display: none;
+}
+.record-actions:hover .dropdown-menu,
+.record-actions:focus-within .dropdown-menu {
+  display: block;
 }
 </style>
