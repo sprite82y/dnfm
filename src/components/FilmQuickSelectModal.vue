@@ -197,17 +197,17 @@
               </div>
             </template>
           </div>
-          <div class="modal-footer flex-wrap gap-2 justify-content-between">
-            <div class="small text-muted">
+          <div class="modal-footer d-flex flex-wrap gap-2 justify-content-between align-items-end">
+            <div class="small text-muted flex-grow-1" style="min-width: 0;">
               <div>当前：力智 {{ formatPercent(props.intPercent + props.classIntPercent) }} ｜ 物魔攻 {{ formatPercent(props.atkPercent + props.classAtkPercent) }}</div>
               <div>合计（进图）：力智 {{ formatPercent(quickIntGrand) }} ｜ 物魔攻 {{ formatPercent(quickAtkGrand) }} ｜ 贴膜：{{ quickFilmCount }}/{{ FILM_SLOTS.length }} 处</div>
               <div>
                 其中 力智 = {{ quickIntSource }} {{ formatPercent(quickIntApplied) }} + 职业被动 {{ formatPercent(props.classIntPercent) }} + 贴膜 {{ formatPercent(filmIntPercent) }}<span v-if="customIntPercent !== 0"> + 微调 {{ formatSignedPercent(customIntPercent) }}</span>
                 ｜ 物魔攻 = {{ quickAtkSource }} {{ formatPercent(quickAtkApplied) }} + 职业被动 {{ formatPercent(props.classAtkPercent) }} + 贴膜 {{ formatPercent(filmAtkPercent) }}<span v-if="customAtkPercent !== 0"> + 微调 {{ formatSignedPercent(customAtkPercent) }}</span>
               </div>
-              <div v-if="customSummaryText">微调：{{ customSummaryText }}</div>
+              <div v-if="customSummaryText" class="text-break">微调：{{ customSummaryText }}</div>
             </div>
-            <div class="d-flex flex-wrap gap-2">
+            <div class="d-flex flex-wrap gap-2 ms-auto flex-shrink-0">
               <button type="button" class="btn btn-outline-secondary" @click="resetQuickDraft">清空</button>
               <button type="button" class="btn btn-secondary" @click="close">取消</button>
               <button type="button" class="btn btn-primary" :disabled="quickSetPotentialIncomplete" @click="apply">应用</button>
