@@ -117,9 +117,12 @@ export const PERCENT_QUICK_GROUPS = {
 		{
 			key: "weaponCostume",
 			label: "武器装扮",
-			type: "toggle",
-			value: 10,
-			default: true,
+			type: "single",
+			default: 10,
+			options: [
+				{ label: "+10%", value: 10, labelIncludesValue: true },
+				{ label: "+5%", value: 5, labelIncludesValue: true },
+			],
 		},
 		{
 			key: "pants",

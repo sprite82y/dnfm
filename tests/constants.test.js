@@ -422,8 +422,9 @@ test('百分比快速选择数据保持游戏内数值', () => {
 
   assert.deepEqual(atkGroups.weapon.options.map(option => option.value), [80, 160, 180])
   assert.equal(atkGroups.weapon.default, 80)
-  assert.equal(atkGroups.weaponCostume.value, 10)
-  assert.equal(atkGroups.weaponCostume.default, true)
+  assert.equal(atkGroups.weaponCostume.type, 'single')
+  assert.equal(atkGroups.weaponCostume.default, 10)
+  assert.deepEqual(atkGroups.weaponCostume.options.map(option => option.value), [10, 5])
   assert.deepEqual(atkGroups.pants.options.map(option => option.value), [50, 56, 62, 68])
   assert.equal(atkGroups.film.value, 8)
   assert.equal(atkGroups.film.default, true)
@@ -443,7 +444,7 @@ test('装备毕业提升空间按部位当前档位与最高档位求差', () =>
   // 示例：上衣 史诗(60)→传世(64) +4；辅助装备 神器(30)→超凡(60) +30，合计 34%
   const gaps = calculateGraduationGaps({
     int: { top: 60, film: true, accessory: 30 },
-    atk: { weapon: 180, weaponCostume: true, pants: 68, film: true, earring: 80, halo: true }
+    atk: { weapon: 180, weaponCostume: 10, pants: 68, film: true, earring: 80, halo: true }
   })
   assert.equal(gaps.int.total, 34)
   assert.deepEqual(gaps.int.rows.map(row => [row.key, row.currentLabel, row.maxLabel, row.gap]), [
@@ -958,7 +959,7 @@ test('旧版伤害倍率记录缺少新增字段时按默认值兼容', () => {
 test('快速选择的力智/物魔攻勾选状态随记录保存与恢复', () => {
   const quickSelectState = {
     int: { top: 60, film: true, accessory: 40, setPotential: null },
-    atk: { weapon: 80, weaponCostume: true, pants: 62, film: true, earring: null, halo: true },
+    atk: { weapon: 80, weaponCostume: 10, pants: 62, film: true, earring: null, halo: true },
     setPotentialGrade: '传世',
     setPotentialLevel: 'Ⅳ'
   }

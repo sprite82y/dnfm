@@ -107,7 +107,7 @@
                         :class="activeQuickSelections[group.key] === option.value ? 'btn-primary' : 'btn-outline-secondary'"
                         @click="toggleQuickOption(group.key, option.value)"
                       >
-                        {{ option.label }} +{{ option.value }}%
+                        {{ option.label }}<template v-if="!option.labelIncludesValue"> +{{ option.value }}%</template>
                       </button>
                     </div>
                   </div>
@@ -388,10 +388,24 @@ const quickSetPotentialIncomplete = computed(() => {
     !quickDraftSetPotentialLevel.value
 })
 
-const buildSavedSelections = (type, saved) => ({
-  ...createQuickSelections(type),
-  ...(saved && typeof saved === 'object' ? saved : {})
-})
+const buildSavedSelections = (type, saved) => {
+  const defaults = createQuickSelections(type)
+  const source = saved && typeof saved === 'object' ? saved : {}
+  const result = { ...defaults, ...source }
+  getQuickGroups(type).forEach(group => {
+    if (group.type === 'single') {
+      // 旧版 weaponCostume 是开关（boolean），迁移为单选档位
+      if (typeof result[group.key] === 'boolean') {
+        result[group.key] = result[group.key] ? defaults[group.key] : null
+      } else if (!group.options.some(option => option.value === result[group.key])) {
+        result[group.key] = defaults[group.key]
+      }
+    } else if (group.type === 'toggle') {
+      result[group.key] = result[group.key] === true
+    }
+  })
+  return result
+}
 
 const initialize = () => {
   const saved = props.quickState && typeof props.quickState === 'object' ? props.quickState : {}
