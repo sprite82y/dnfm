@@ -406,17 +406,6 @@
               </div>
             </div>
 
-            <div class="form-check form-switch mb-2">
-              <input
-                id="buffSkillAttackActive"
-                v-model="input.buffSkillAttackActive"
-                class="form-check-input"
-                type="checkbox"
-              />
-              <label class="form-check-label small" for="buffSkillAttackActive">
-                计入技能buff技攻（进图主动释放后生效，站街不计算）
-              </label>
-            </div>
             <div
               v-for="(entry, index) in input.skillAttackEntries"
               :key="entry.id"
@@ -851,7 +840,7 @@
                           属性白字 <span :class="{ 'summary-diff': record.diff.elementalWhite }">{{ formatPercent(record.totals.elementalWhite) }}</span>
                         </div>
                         <div>
-                          技攻 站街 <span :class="{ 'summary-diff': record.diff.standingSkillAttack }">{{ formatPercent(record.standingSkillAttack) }}</span> / 被动 <span :class="{ 'summary-diff': record.diff.passiveSkillAttack }">{{ formatPercent(record.passiveSkillAttack) }}</span> / buff <span :class="{ 'summary-diff': record.diff.buffSkillAttack }">{{ formatPercent(record.buffSkillAttack) }}</span><span :class="{ 'summary-diff': record.diff.buffSkillAttackActive }">{{ record.buffSkillAttackActive ? '（计入）' : '（未计入）' }}</span> / 额外 <span :class="{ 'summary-diff': record.diff.extraSkillAttackCount }">{{ record.extraSkillAttackCount }}</span> 条 ｜ 贴膜 <span :class="{ 'summary-diff': record.diff.filmCount }">{{ record.filmCount }}</span> 处（黄字/白字/异常/暴击/属强已含贴膜加成）<span v-if="record.customAdjustmentCount > 0" :class="{ 'summary-diff': record.diff.customAdjustmentCount }"> ｜ 微调 {{ record.customAdjustmentCount }} 项</span>
+                          技攻 站街 <span :class="{ 'summary-diff': record.diff.standingSkillAttack }">{{ formatPercent(record.standingSkillAttack) }}</span> / 被动 <span :class="{ 'summary-diff': record.diff.passiveSkillAttack }">{{ formatPercent(record.passiveSkillAttack) }}</span> / buff <span :class="{ 'summary-diff': record.diff.buffSkillAttack }">{{ formatPercent(record.buffSkillAttack) }}</span> / 额外 <span :class="{ 'summary-diff': record.diff.extraSkillAttackCount }">{{ record.extraSkillAttackCount }}</span> 条 ｜ 贴膜 <span :class="{ 'summary-diff': record.diff.filmCount }">{{ record.filmCount }}</span> 处（黄字/白字/异常/暴击/属强已含贴膜加成）<span v-if="record.customAdjustmentCount > 0" :class="{ 'summary-diff': record.diff.customAdjustmentCount }"> ｜ 微调 {{ record.customAdjustmentCount }} 项</span>
                         </div>
                         <div v-if="record.note" class="mt-1 text-break" style="white-space: pre-wrap;">备注：{{ record.note }}</div>
                       </td>
@@ -899,7 +888,7 @@
                 <ul class="list-unstyled small d-flex flex-column gap-2">
                   <li><strong>额外技攻</strong> = Π(1 + 额外技攻_i / 100) − 1</li>
                   <li><strong>装备技攻</strong> = (1 + 站街技攻 / 100) ÷ (1 + 技能被动技攻 / 100) × (1 + 额外技攻) − 1</li>
-                  <li><strong>技能技攻</strong> = 1 + 技能被动技攻 / 100 + 技能buff技攻 / 100（勾选计入时）</li>
+                  <li><strong>技能技攻</strong> = 1 + 技能被动技攻 / 100 + 技能buff技攻 / 100</li>
                   <li class="text-muted">额外技攻只补充未包含在站街技攻中的装备 / 触发类技攻，已包含时不要重复填写。</li>
                   <li><strong>技攻乘区</strong> = (1 + 装备技攻) × 技能技攻</li>
                   <li><strong>最终倍率</strong> = 黄字乘区 × 白字乘区 × 异常伤害乘区 × 暴击乘区 × 属强乘区 × 技攻乘区</li>
@@ -1109,7 +1098,6 @@ const createEmptyInput = () => ({
   standingSkillAttack: 0,
   passiveSkillAttack: 0,
   buffSkillAttack: 0,
-  buffSkillAttackActive: false,
   skillAttackEntries: [createSkillAttackEntry(0)]
 })
 
@@ -1270,7 +1258,8 @@ const buildMultiplierInputFromValues = (values, stats) => ({
   standingSkillAttack: valueOrZero(values.standingSkillAttack),
   passiveSkillAttack: valueOrZero(values.passiveSkillAttack),
   buffSkillAttack: valueOrZero(values.buffSkillAttack),
-  buffSkillAttackActive: values.buffSkillAttackActive === true,
+  // 技能 buff 技攻一定计入（进图主动释放后生效）
+  buffSkillAttackActive: true,
   skillAttackEntries: [
     ...(values.skillAttackEntries || []).map(entry => valueOrZero(entry.value ?? entry)),
     ...(stats.skillAttack > 0 ? [stats.skillAttack] : [])
@@ -1469,7 +1458,6 @@ const currentSummary = computed(() => ({
   standingSkillAttack: valueOrZero(input.value.standingSkillAttack),
   passiveSkillAttack: valueOrZero(input.value.passiveSkillAttack),
   buffSkillAttack: valueOrZero(input.value.buffSkillAttack),
-  buffSkillAttackActive: input.value.buffSkillAttackActive === true,
   extraSkillAttackCount: input.value.skillAttackEntries.filter(entry => valueOrZero(entry.value) > 0).length,
   filmCount: filmStats.value.selectedSlotCount,
   customAdjustmentCount: CUSTOM_ADJUSTMENT_FIELDS.filter(field => {
@@ -1549,7 +1537,7 @@ const skillAttackDetail = computed(() => {
   }
   const buff = valueOrZero(input.value.buffSkillAttack)
   if (buff > 0) {
-    parts.push(`buff ${formatPercent(buff)}${input.value.buffSkillAttackActive ? '（计入）' : '（未计入）'}`)
+    parts.push(`buff ${formatPercent(buff)}`)
   }
   const extraCount = input.value.skillAttackEntries.filter(entry => valueOrZero(entry.value) > 0).length
   if (extraCount > 0) {
@@ -1675,7 +1663,6 @@ const savedRecordRows = computed(() => savedRecords.value.map(record => {
       standingSkillAttack: !samePercentText(record.standingSkillAttack, current.standingSkillAttack),
       passiveSkillAttack: !samePercentText(record.passiveSkillAttack, current.passiveSkillAttack),
       buffSkillAttack: !samePercentText(record.buffSkillAttack, current.buffSkillAttack),
-      buffSkillAttackActive: (record.buffSkillAttackActive === true) !== current.buffSkillAttackActive,
       extraSkillAttackCount: extraSkillAttackCount !== current.extraSkillAttackCount,
       filmCount: filmCount !== current.filmCount,
       customAdjustmentCount: customAdjustmentCount !== current.customAdjustmentCount
@@ -1740,8 +1727,6 @@ const addSkillAttackEntry = () => {
 
 const selectBuffSkillAttackPreset = (value) => {
   input.value.buffSkillAttack = value
-  // 选择 buff 档位即视为进图主动释放，避免填了数值却忘记勾选
-  input.value.buffSkillAttackActive = true
 }
 
 const removeSkillAttackEntry = (index) => {
@@ -1768,7 +1753,6 @@ const createRecord = () => ({
   standingSkillAttack: valueOrZero(input.value.standingSkillAttack),
   passiveSkillAttack: valueOrZero(input.value.passiveSkillAttack),
   buffSkillAttack: valueOrZero(input.value.buffSkillAttack),
-  buffSkillAttackActive: input.value.buffSkillAttackActive,
   skillAttackEntries: input.value.skillAttackEntries.map(entry => valueOrZero(entry.value)),
   filmSelections: JSON.parse(JSON.stringify(filmSelections.value)),
   quickSelectState: quickSelectState.value ? JSON.parse(JSON.stringify(quickSelectState.value)) : null,
@@ -1805,7 +1789,6 @@ const applyClassSkillAutoFill = () => {
   if (!classBranch.value) return
   input.value.passiveSkillAttack = classPassiveStats.value.skillAttack
   input.value.buffSkillAttack = classActiveStats.value.skillAttack
-  input.value.buffSkillAttackActive = classActiveStats.value.skillAttack > 0
 }
 
 // 切换到指定职业（重置主动技能勾选为默认项并回填技攻）
@@ -1888,7 +1871,6 @@ const applyRecord = (record) => {
     standingSkillAttack: Number.isFinite(record.standingSkillAttack) ? record.standingSkillAttack : 0,
     passiveSkillAttack: Number.isFinite(record.passiveSkillAttack) ? record.passiveSkillAttack : 0,
     buffSkillAttack: Number.isFinite(record.buffSkillAttack) ? record.buffSkillAttack : 0,
-    buffSkillAttackActive: record.buffSkillAttackActive === true,
     skillAttackEntries: record.skillAttackEntries.length > 0
       ? record.skillAttackEntries.map(value => createSkillAttackEntry(value))
       : [createSkillAttackEntry(0)]
@@ -1966,7 +1948,6 @@ const buildRecordCopyPayload = (record, rawRecord) => {
       站街技攻: record.standingSkillAttack,
       技能被动技攻: record.passiveSkillAttack,
       技能buff技攻: record.buffSkillAttack,
-      buff已计入: record.buffSkillAttackActive,
       额外技攻: extraSkillAttack.length > 0 ? extraSkillAttack : '无'
     },
     贴膜: Object.keys(filmSummary).length > 0 ? filmSummary : '无',
@@ -2081,7 +2062,6 @@ const buildRecordFromRaw = (raw) => ({
   standingSkillAttack: valueOrZero(raw.standingSkillAttack),
   passiveSkillAttack: valueOrZero(raw.passiveSkillAttack),
   buffSkillAttack: valueOrZero(raw.buffSkillAttack),
-  buffSkillAttackActive: raw.buffSkillAttackActive === true,
   skillAttackEntries: Array.isArray(raw.skillAttackEntries) && raw.skillAttackEntries.length > 0
     ? raw.skillAttackEntries.map(value => valueOrZero(value))
     : [0],
@@ -2130,7 +2110,6 @@ const buildRecordFromSummary = (summary) => {
     standingSkillAttack: valueOrZero(skill['站街技攻']),
     passiveSkillAttack: valueOrZero(skill['技能被动技攻']),
     buffSkillAttack: valueOrZero(skill['技能buff技攻']),
-    buffSkillAttackActive: skill['buff已计入'] === true,
     skillAttackEntries: extraSkillAttack.map(value => valueOrZero(value)).slice(0, 50),
     filmSelections: buildFilmSelectionsFromSummary(summary['贴膜']),
     quickSelectState: null,
