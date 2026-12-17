@@ -790,7 +790,7 @@
             <div v-else>
               <p class="small text-muted mb-3">
                 「对比当前预期伤害」以当前页面输入的预期伤害为基准：正数表示该记录更高，负数表示更低。
-                词条概要中与当前页输入不一致的数值会以黄色高亮标出。
+                同职业（大类 + 转职）的词条概要会与当前页输入逐项比对，不一致的数值以黄色高亮标出。
               </p>
               <div class="table-responsive saved-records-table">
                 <table class="table table-hover align-middle mb-0">
@@ -1638,6 +1638,9 @@ const savedRecordRows = computed(() => savedRecords.value.map(record => {
     const value = record.customAdjustments?.[field.key]
     return Number.isFinite(value) && value !== 0
   }).length
+  // 只有同职业（大类 + 转职）才与当前页输入逐项比对
+  const sameClass = (record.classSelection?.groupKey ?? null) === (classSelection.value.groupKey ?? null) &&
+    (record.classSelection?.branchKey ?? null) === (classSelection.value.branchKey ?? null)
   return {
     ...record,
     result,
@@ -1650,8 +1653,8 @@ const savedRecordRows = computed(() => savedRecords.value.map(record => {
     extraSkillAttackCount,
     filmCount,
     customAdjustmentCount,
-    // 与当前页输入逐项对比，供模板高亮不一致的数值
-    diff: {
+    // 与当前页输入逐项对比，供模板高亮不一致的数值；只有同职业才比对
+    diff: sameClass ? {
       yellowDamage: !samePercentText(totals.yellowDamage, current.yellowDamage),
       whiteDamage: !samePercentText(totals.whiteDamage, current.whiteDamage),
       abnormalDamage: !samePercentText(totals.abnormalDamage, current.abnormalDamage),
@@ -1666,7 +1669,7 @@ const savedRecordRows = computed(() => savedRecords.value.map(record => {
       extraSkillAttackCount: extraSkillAttackCount !== current.extraSkillAttackCount,
       filmCount: filmCount !== current.filmCount,
       customAdjustmentCount: customAdjustmentCount !== current.customAdjustmentCount
-    }
+    } : {}
   }
 }))
 
