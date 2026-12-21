@@ -81,7 +81,7 @@
                 </div>
                 <template v-if="classPassiveSkills.length">
                   <template v-if="showSkillDetails">
-                    <div class="text-muted fw-normal mb-1">（暴击/暴伤/技攻面板已含；力智%、物魔攻% 需并入站街总百分比）</div>
+                    <div class="text-muted fw-normal mb-1">（暴击/暴伤/技攻面板已含；力智%、物魔攻% 需并入站街总百分比<template v-if="classAtkPassiveMultiplicative">；{{ classAtkPassiveSkillNames }}的物魔攻被动按独立乘区计算，不与常规物魔攻%加算</template>）</div>
                     <div v-for="skill in classPassiveSkills" :key="skill.key" class="d-flex justify-content-between gap-2">
                       <span>{{ skill.label }}</span>
                       <span class="text-muted text-end">{{ formatSkillStats(skill.stats) }}</span>
@@ -176,6 +176,9 @@
                     @input="onAtkPercentInput"
                   />
                   <span class="input-group-text">%</span>
+                </div>
+                <div v-if="classAtkPassiveMultiplicative" class="form-text">
+                  {{ classAtkPassiveSkillNames }}的物魔攻被动 {{ formatSignedPercent(classPassiveStats.atkPercent) }} 按独立乘区计算，不并入此百分比
                 </div>
               </div>
             </div>
@@ -900,6 +903,10 @@
             <div class="border-top mt-3 pt-3 small text-muted">
               <div><strong>进图力智</strong> = (基础力智 + 贴膜固定力智) × (1 + 力智% / 100 + 贴膜力智% / 100)</div>
               <div><strong>进图物魔攻</strong> = (进图力智 ÷ 250) × (基础物魔攻 + 贴膜固定物魔攻) × (1 + 物魔攻% / 100 + 贴膜物魔攻% / 100)</div>
+              <div v-if="classAtkPassiveMultiplicative">
+                {{ classAtkPassiveSkillNames }}的物魔攻被动 {{ formatSignedPercent(classPassiveStats.atkPercent) }} 按独立乘区：
+                (1 + 物魔攻% / 100 + 贴膜物魔攻% / 100) 需再 × (1 + {{ formatPercent(classPassiveStats.atkPercent) }})。
+              </div>
               <div class="mt-1">贴膜暴击值按 {{ CRIT_VALUE_PER_CRIT_RATE }} 换算暴击率。</div>
             </div>
           </div>
@@ -1021,6 +1028,7 @@
         :atk-percent="valueOrZero(input.atkPercent)"
         :class-int-percent="classPassiveStats.intPercent"
         :class-atk-percent="classPassiveStats.atkPercent"
+        :class-atk-percent-multiplicative="classAtkPassiveMultiplicative"
         :film-selections="filmSelections"
         :quick-state="quickSelectState"
         :custom-adjustments="customAdjustments"
@@ -1159,6 +1167,15 @@ const classBranch = computed(() => findClassBranch(classSelection.value.groupKey
 const classPassiveSkills = computed(() => classBranch.value?.passiveSkills || [])
 const classActiveSkills = computed(() => classBranch.value?.activeSkills || [])
 const classPassiveStats = computed(() => sumSkillStats(classPassiveSkills.value))
+// 剑魔的物魔攻被动按独立乘区：1 × (1 + 物魔攻% / 100) × (1 + 被动% / 100)，不与常规物魔攻%加算
+const classAtkPassiveMultiplicative = computed(() => classBranch.value?.atkPercentPassiveMultiplicative === true)
+const classAtkPassiveMultiplier = computed(() => (
+  classAtkPassiveMultiplicative.value ? 1 + classPassiveStats.value.atkPercent / 100 : 1
+))
+const classAtkPassiveSkillNames = computed(() => classPassiveSkills.value
+  .filter(skill => Number.isFinite(skill.stats?.atkPercent) && skill.stats.atkPercent !== 0)
+  .map(skill => skill.label)
+  .join('、'))
 const classActiveStats = computed(() => sumSkillStats(
   classActiveSkills.value.filter(skill => classActiveToggles.value[skill.key])
 ))
@@ -1200,7 +1217,11 @@ const setPercentFieldFromTotal = (key, event, classPercent) => {
   input.value[key] = Math.round((value - classPercent) * 1e6) / 1e6
 }
 const onIntPercentInput = (event) => setPercentFieldFromTotal('intPercent', event, classPassiveStats.value.intPercent)
-const onAtkPercentInput = (event) => setPercentFieldFromTotal('atkPercent', event, classPassiveStats.value.atkPercent)
+const onAtkPercentInput = (event) => setPercentFieldFromTotal(
+  'atkPercent',
+  event,
+  classAtkPassiveMultiplicative.value ? 0 : classPassiveStats.value.atkPercent
+)
 
 const percentFields = [
   { key: 'yellowDamage', label: '伤害（黄字）' },
@@ -1305,7 +1326,9 @@ const panelValidationMessage = computed(() => {
 
 // 站街总百分比 = 用户输入 + 职业被动（力智% / 物魔攻% 面板无独立选项，需并入站街）
 const classStandingIntPercent = computed(() => valueOrZero(input.value.intPercent) + classPassiveStats.value.intPercent)
-const classStandingAtkPercent = computed(() => valueOrZero(input.value.atkPercent) + classPassiveStats.value.atkPercent)
+// 剑魔的物魔攻被动按独立乘区，不并入站街总百分比
+const classStandingAtkPercent = computed(() => valueOrZero(input.value.atkPercent) +
+  (classAtkPassiveMultiplicative.value ? 0 : classPassiveStats.value.atkPercent))
 // 职业主动技能里的力智% / 物魔攻% 属进图加成（技能技攻已由「技能buff技攻」字段计入，不在此重复）
 const classActivePanelStats = computed(() => ({
   intPercent: classActiveStats.value.intPercent,
@@ -1321,6 +1344,7 @@ const panelResult = computed(() => {
     panelAtk: input.value.panelAtk,
     intPercent: classStandingIntPercent.value,
     atkPercent: classStandingAtkPercent.value,
+    atkPercentMultiplier: classAtkPassiveMultiplier.value,
     filmStats: panelEffectStats.value
   })
 })
@@ -1356,7 +1380,8 @@ const reportConversion = computed(() => {
     panelInt: panel.newPanelInt,
     panelAtk: panel.newPanelAtk,
     intPercent: reportIntPercent.value,
-    atkPercent: reportAtkPercent.value
+    atkPercent: reportAtkPercent.value,
+    atkPercentMultiplier: classAtkPassiveMultiplier.value
   })
 })
 
@@ -1574,7 +1599,7 @@ const getRecordClassStats = (record) => {
   const active = sumSkillStats(
     (branch?.activeSkills || []).filter(skill => record.classActiveToggles?.[skill.key])
   )
-  return { passive, active }
+  return { passive, active, atkPercentPassiveMultiplicative: branch?.atkPercentPassiveMultiplicative === true }
 }
 
 const getRecordPanel = (record) => {
@@ -1584,12 +1609,13 @@ const getRecordPanel = (record) => {
     !isValidNumber(record.atkPercent) || record.atkPercent < 0) {
     return null
   }
-  const { passive, active } = getRecordClassStats(record)
+  const { passive, active, atkPercentPassiveMultiplicative } = getRecordClassStats(record)
   return calculateFilmPanel({
     panelInt: record.panelInt,
     panelAtk: record.panelAtk,
     intPercent: valueOrZero(record.intPercent) + passive.intPercent,
-    atkPercent: valueOrZero(record.atkPercent) + passive.atkPercent,
+    atkPercent: valueOrZero(record.atkPercent) + (atkPercentPassiveMultiplicative ? 0 : passive.atkPercent),
+    atkPercentMultiplier: atkPercentPassiveMultiplicative ? 1 + passive.atkPercent / 100 : 1,
     filmStats: mergeFilmStats(getRecordStats(record), {
       intPercent: active.intPercent,
       atkPercent: active.atkPercent

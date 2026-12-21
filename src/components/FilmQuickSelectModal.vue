@@ -32,7 +32,7 @@
 
             <div class="d-flex align-items-center gap-2 mb-3">
               <span class="badge" :class="tabScope.badgeClass">{{ tabScope.label }}</span>
-              <span class="small text-muted">{{ tabScope.description }}</span>
+              <span class="small text-muted">{{ tabScope.description }}<template v-if="quickTab === 'atk' && classAtkPercentMultiplicative">（该职业的物魔攻被动按独立乘区，不在此百分比内）</template></span>
             </div>
 
             <template v-if="quickTab === 'int' || quickTab === 'atk'">
@@ -43,7 +43,7 @@
                 v-if="classPassivePercentOfTab > 0"
                 class="alert alert-light border py-2 px-3 small mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2"
               >
-                <span>职业被动（自动计入「当前」，不可取消）</span>
+                <span>职业被动（{{ quickTab === 'atk' && classAtkPercentMultiplicative ? '独立乘区，自动计入，不可取消' : '自动计入「当前」，不可取消' }}）</span>
                 <span class="fw-semibold text-primary">
                   {{ quickTab === 'int' ? '力智' : '物魔攻' }} +{{ formatPercent(classPassivePercentOfTab) }}
                 </span>
@@ -199,11 +199,16 @@
           </div>
           <div class="modal-footer d-flex flex-wrap gap-2 justify-content-between align-items-end">
             <div class="small text-muted flex-grow-1" style="min-width: 0;">
-              <div>当前：力智 {{ formatPercent(props.intPercent + props.classIntPercent) }} ｜ 物魔攻 {{ formatPercent(props.atkPercent + props.classAtkPercent) }}</div>
+              <div>当前：力智 {{ formatPercent(props.intPercent + props.classIntPercent) }} ｜ 物魔攻 {{ formatPercent(quickAtkStanding) }}</div>
               <div>合计（进图）：力智 {{ formatPercent(quickIntGrand) }} ｜ 物魔攻 {{ formatPercent(quickAtkGrand) }} ｜ 贴膜：{{ quickFilmCount }}/{{ FILM_SLOTS.length }} 处</div>
               <div>
                 其中 力智 = {{ quickIntSource }} {{ formatPercent(quickIntApplied) }} + 职业被动 {{ formatPercent(props.classIntPercent) }} + 贴膜 {{ formatPercent(filmIntPercent) }}<span v-if="customIntPercent !== 0"> + 微调 {{ formatSignedPercent(customIntPercent) }}</span>
-                ｜ 物魔攻 = {{ quickAtkSource }} {{ formatPercent(quickAtkApplied) }} + 职业被动 {{ formatPercent(props.classAtkPercent) }} + 贴膜 {{ formatPercent(filmAtkPercent) }}<span v-if="customAtkPercent !== 0"> + 微调 {{ formatSignedPercent(customAtkPercent) }}</span>
+                <template v-if="classAtkPercentMultiplicative">
+                  ｜ 物魔攻 = ({{ quickAtkSource }} {{ formatPercent(quickAtkApplied) }} + 贴膜 {{ formatPercent(filmAtkPercent) }}<span v-if="customAtkPercent !== 0"> + 微调 {{ formatSignedPercent(customAtkPercent) }}</span>) × (1 + 职业被动 {{ formatPercent(props.classAtkPercent) }})
+                </template>
+                <template v-else>
+                  ｜ 物魔攻 = {{ quickAtkSource }} {{ formatPercent(quickAtkApplied) }} + 职业被动 {{ formatPercent(props.classAtkPercent) }} + 贴膜 {{ formatPercent(filmAtkPercent) }}<span v-if="customAtkPercent !== 0"> + 微调 {{ formatSignedPercent(customAtkPercent) }}</span>
+                </template>
               </div>
               <div v-if="customSummaryText" class="text-break">微调：{{ customSummaryText }}</div>
             </div>
@@ -240,6 +245,8 @@ const props = defineProps({
   // 职业被动带来的力智% / 物魔攻%（站街生效）：展示并计入「当前」，不可取消
   classIntPercent: { type: Number, default: 0 },
   classAtkPercent: { type: Number, default: 0 },
+  // 剑魔的物魔攻被动按独立乘区：(1 + 物魔攻% / 100) × (1 + 被动% / 100)
+  classAtkPercentMultiplicative: { type: Boolean, default: false },
   filmSelections: { type: Object, required: true },
   // 力智/物魔攻百分比的勾选状态，由页面保存与恢复（保存词条、导入记录）
   quickState: { type: Object, default: null },
@@ -364,7 +371,17 @@ const customAtkPercent = computed(() => customDraft.value.atkPercent || 0)
 // 当前页签对应的职业被动百分比（站街生效、自动计入）
 const classPassivePercentOfTab = computed(() => (quickTab.value === 'int' ? props.classIntPercent : props.classAtkPercent))
 const quickIntGrand = computed(() => quickIntApplied.value + props.classIntPercent + filmIntPercent.value + customIntPercent.value)
-const quickAtkGrand = computed(() => quickAtkApplied.value + props.classAtkPercent + filmAtkPercent.value + customAtkPercent.value)
+// 剑魔的物魔攻被动按独立乘区，不与其他百分比加算
+const quickAtkStanding = computed(() => props.classAtkPercentMultiplicative
+  ? ((1 + props.atkPercent / 100) * (1 + props.classAtkPercent / 100) - 1) * 100
+  : props.atkPercent + props.classAtkPercent)
+const quickAtkGrand = computed(() => {
+  const additive = quickAtkApplied.value + filmAtkPercent.value + customAtkPercent.value
+  if (props.classAtkPercentMultiplicative) {
+    return ((1 + additive / 100) * (1 + props.classAtkPercent / 100) - 1) * 100
+  }
+  return additive + props.classAtkPercent
+})
 
 // 微调摘要：只列出非 0 项，方便确认改了什么
 const customSummaryText = computed(() => {

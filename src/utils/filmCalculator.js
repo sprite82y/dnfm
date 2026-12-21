@@ -146,20 +146,23 @@ export const aggregateFilmStats = (selections = {}) => {
 /**
  * 根据站街面板 + 贴膜词条固定/百分比加成，计算进图后的力智与物魔攻。
  * 贴膜固定属性已包含在站街面板中，这里只叠加进图生效的词条属性。
+ * atkPercentMultiplier 为物魔攻百分比的独立乘区系数（剑魔的物魔攻被动），默认 1。
  */
 export const calculateFilmPanel = ({
   panelInt,
   panelAtk,
   intPercent,
   atkPercent,
+  atkPercentMultiplier = 1,
   filmStats
 }) => {
-  const base = calculateStatConversion({ panelInt, panelAtk, intPercent, atkPercent })
+  const base = calculateStatConversion({ panelInt, panelAtk, intPercent, atkPercent, atkPercentMultiplier })
   const changed = calculateStatChange({
     baseInt: base.baseInt,
     baseAtk: base.baseAtk,
     intPercent,
     atkPercent,
+    atkPercentMultiplier,
     deltaBaseInt: filmStats.flatInt,
     deltaBaseAtk: filmStats.flatAtk,
     deltaIntPercent: filmStats.intPercent,

@@ -6,11 +6,13 @@
 //   · passiveSkills 被动技能：多数直接体现在角色面板上（暴击率 / 暴伤 / 技攻）；
 //     其中「力智% / 物魔攻%」面板没有独立选项，需要在此补足（并入站街总百分比）。
 //   · activeSkills 主动技能：进图后主动释放才生效，逐项勾选是否计入。
+//   · atkPercentPassiveMultiplicative：物魔攻% 被动按独立乘区计算（剑魔），
+//     即 1 × (1 + 物魔攻% / 100) × (1 + 被动% / 100)，而不是常规的加算。
 //
 // 技能数据 schema（数值单位均为「%」百分数，可正可负）：
 //   { key: '唯一key', label: '技能名', stats: { intPercent, atkPercent, critRate, critDamageBonus, skillAttack } }
 //
-// TODO(职业): 各职业技能数值待补充。下面所有 passiveSkills / activeSkills 目前为空数组，
+// TODO(职业): 各职业技能数值待补充。未填写的转职 passiveSkills / activeSkills 目前为空数组，
 // 补齐后即可接入面板与伤害计算。
 
 // 技能加成可能出现的字段（用于统一展示与汇总）。scope 说明该字段的生效位置：
@@ -69,7 +71,20 @@ export const CLASS_GROUPS = [
     branches: [
       branch('swordmaster', '剑宗（驭剑士）'),
       branch('dark-templar', '暗殿骑士（暗帝）'),
-      branch('demon-slayer', '契魔者（剑魔）'),
+      {
+        key: 'demon-slayer',
+        label: '契魔者（剑魔）',
+        // 剑魔的物魔攻被动（魔剑控制）按独立乘区，不与常规物魔攻% 加算
+        atkPercentPassiveMultiplicative: true,
+        passiveSkills: [
+          { key: 'demon-slayer-mojiankongzhi', label: '魔剑控制', stats: { atkPercent: 18.2 } },
+          { key: 'demon-slayer-weishebenxin', label: '威慑本能', stats: { skillAttack: 14 } },
+          { key: 'demon-slayer-huanyingsuixing', label: '幻影随行', stats: { skillAttack: 14 } }
+        ],
+        activeSkills: [
+          { key: 'demon-slayer-huanmokuangbao', label: '唤魔狂暴', stats: { skillAttack: 13 }, defaultActive: true }
+        ]
+      },
       branch('vagabond', '流浪武士（剑帝）'),
       {
         key: 'blade-dancer',

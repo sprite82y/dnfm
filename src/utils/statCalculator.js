@@ -3,10 +3,11 @@ import { DRAGON_SCALE, MAGIC_SEAL_STATS, STAT_PANEL_DIVISOR } from '../constants
 /**
  * 由站街面板倒推基础力智/基础物魔攻，并计算 1 点基础物魔攻的等效力智。
  * 百分比参数均按「百分数」传入，例如 30 表示 30%。
+ * atkPercentMultiplier 是物魔攻百分比的独立乘区系数（剑魔的物魔攻被动），默认 1。
  */
-export const calculateStatConversion = ({ panelInt, panelAtk, intPercent, atkPercent }) => {
+export const calculateStatConversion = ({ panelInt, panelAtk, intPercent, atkPercent, atkPercentMultiplier = 1 }) => {
   const intRate = 1 + intPercent / 100
-  const atkRate = 1 + atkPercent / 100
+  const atkRate = (1 + atkPercent / 100) * atkPercentMultiplier
 
   // 站街力智 = 基础力智 × (1 + 力智%) → 基础力智 = 站街力智 / (1 + 力智%)
   const baseInt = panelInt / intRate
@@ -53,12 +54,14 @@ export const evaluateMagicSealChoice = (equivalentBaseInt) => {
 /**
  * 计算基础力智、基础物魔攻、力智百分比、物魔攻百分比变化后的面板物魔攻。
  * 百分比参数均为百分数；deltaIntPercent / deltaAtkPercent 为百分点变化。
+ * atkPercentMultiplier 同 calculateStatConversion，为物魔攻百分比的独立乘区系数。
  */
 export const calculateStatChange = ({
   baseInt,
   baseAtk,
   intPercent,
   atkPercent,
+  atkPercentMultiplier = 1,
   deltaBaseInt = 0,
   deltaBaseAtk = 0,
   deltaIntPercent = 0,
@@ -70,9 +73,9 @@ export const calculateStatChange = ({
   const newAtkPercent = atkPercent + deltaAtkPercent
 
   const oldIntRate = 1 + intPercent / 100
-  const oldAtkRate = 1 + atkPercent / 100
+  const oldAtkRate = (1 + atkPercent / 100) * atkPercentMultiplier
   const newIntRate = 1 + newIntPercent / 100
-  const newAtkRate = 1 + newAtkPercent / 100
+  const newAtkRate = (1 + newAtkPercent / 100) * atkPercentMultiplier
 
   const oldPanelInt = baseInt * oldIntRate
   const oldPanelAtk = (oldPanelInt / STAT_PANEL_DIVISOR) * baseAtk * oldAtkRate

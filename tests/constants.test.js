@@ -47,6 +47,7 @@ import {
   rankClassUsage,
   recordClassUsage
 } from '../src/utils/classUsage.js'
+import { findClassBranch, sumSkillStats } from '../src/constants/classData.js'
 import { CRIT_VALUE_PER_CRIT_RATE, FILM_GROUPS, FILM_SLOTS } from '../src/constants/filmData.js'
 import {
   aggregateFilmStats,
@@ -602,6 +603,51 @@ test('负向变化会返回负提升', () => {
   assert.ok(change.newPanelAtk < change.oldPanelAtk)
   assert.ok(change.panelAtkDelta < 0)
   assert.ok(change.panelAtkChangeRate < 0)
+})
+
+test('剑魔职业技能数据：物魔攻被动按独立乘区', () => {
+  const branch = findClassBranch('female-swordman', 'demon-slayer')
+  assert.ok(branch)
+  assert.equal(branch.label, '契魔者（剑魔）')
+  assert.equal(branch.atkPercentPassiveMultiplicative, true)
+  assert.deepEqual(branch.passiveSkills.map(skill => [skill.label, skill.stats]), [
+    ['魔剑控制', { atkPercent: 18.2 }],
+    ['威慑本能', { skillAttack: 14 }],
+    ['幻影随行', { skillAttack: 14 }]
+  ])
+  assert.deepEqual(branch.activeSkills.map(skill => [skill.label, skill.stats, skill.defaultActive]), [
+    ['唤魔狂暴', { skillAttack: 13 }, true]
+  ])
+  const passive = sumSkillStats(branch.passiveSkills)
+  assert.equal(passive.atkPercent, 18.2)
+  assert.equal(passive.skillAttack, 28)
+  assert.equal(sumSkillStats(branch.activeSkills).skillAttack, 13)
+  // 其他职业的物魔攻被动仍按常规加算
+  assert.notEqual(findClassBranch('swordman', 'berserker').atkPercentPassiveMultiplicative, true)
+})
+
+test('剑魔物魔攻被动按 (1 + 百分比) × (1 + 被动) 独立乘区', () => {
+  const added = calculateStatConversion({ panelInt: 5000, panelAtk: 3000, intPercent: 30, atkPercent: 20 })
+  const multiplied = calculateStatConversion({
+    panelInt: 5000,
+    panelAtk: 3000,
+    intPercent: 30,
+    atkPercent: 20,
+    atkPercentMultiplier: 1.182
+  })
+  assert.ok(Math.abs(multiplied.atkRate - 1.2 * 1.182) < 1e-9)
+  assert.ok(Math.abs(multiplied.baseAtk - (3000 * STAT_PANEL_DIVISOR) / (5000 * 1.2 * 1.182)) < 1e-9)
+  assert.ok(multiplied.baseAtk < added.baseAtk)
+
+  const panel = calculateFilmPanel({
+    panelInt: 5000,
+    panelAtk: 3000,
+    intPercent: 30,
+    atkPercent: 20,
+    atkPercentMultiplier: 1.182,
+    filmStats: { ...createEmptyFilmStats(), atkPercent: 8 }
+  })
+  assert.ok(Math.abs(panel.newPanelAtk - (panel.newPanelInt / STAT_PANEL_DIVISOR) * panel.newBaseAtk * 1.28 * 1.182) < 1e-9)
 })
 
 test('龙鳞套装技攻按整千力智与层数向下取整', () => {
