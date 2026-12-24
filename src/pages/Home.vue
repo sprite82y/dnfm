@@ -41,7 +41,7 @@
               <div class="card-body text-center py-4">
                 <div class="fs-2 mb-2">💥</div>
                 <h3 class="fs-5 fw-bold text-dark">伤害倍率计算器</h3>
-                <p class="text-muted small mt-1 mb-0">结合站街面板与 75 级贴膜，计算进图面板、伤害倍率与预期伤害</p>
+                <p class="text-muted small mt-1 mb-0">结合站街面板与 75/80 级贴膜，计算进图面板、伤害倍率与预期伤害</p>
                 <div class="mt-3 d-flex flex-wrap justify-content-center gap-1">
                   <span class="badge bg-danger text-white">面板</span>
                   <span class="badge bg-primary text-white">贴膜</span>
@@ -117,7 +117,8 @@
                 <div class="col-md-4">
                   <h5 class="text-primary mb-2">伤害倍率计算器</h5>
                   <ul class="list-unstyled small text-muted d-flex flex-column gap-1">
-                    <li>• 输入站街面板与 75 级贴膜，自动计算进图物魔攻</li>
+                    <li>• 输入站街面板与 75/80 级贴膜，自动计算进图物魔攻</li>
+                    <li>• 75 级贴膜进图生效，80 级贴膜站街生效（同一部位只能穿戴一件）</li>
                     <li>• 贴膜词条参与黄字、白字、异常、暴击、属强、技攻等伤害计算</li>
                     <li>• 力智/物魔攻快速选择与贴膜选择合并为一个弹窗</li>
                     <li>• 按 100% 物魔攻技能计算预期伤害，支持保存词条</li>

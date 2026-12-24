@@ -1,5 +1,6 @@
-// 75级贴膜词条字典。
-// 贴膜的固定属性会直接显示在站街面板中，本文件只定义进图后生效的词条1/词条2。
+// 75级贴膜词条字典与80级贴膜字典。
+// 75级贴膜：固定属性直接显示在站街面板中，本文件只定义进图后生效的词条1/词条2。
+// 80级贴膜：全部属性站街生效；同一部位只能穿戴一件贴膜，与75级贴膜互斥。
 // stats 单位：flatInt / flatAtk / critValue / elementalStrength 为固定数值，其余为百分比。
 
 // 暴击值换算暴击率：暴击值 / 41.4 ≈ 增加的暴击率（%）
@@ -127,3 +128,114 @@ export const FILM_GROUPS = [
 ]
 
 export const FILM_SLOTS = FILM_GROUPS.flatMap(group => group.slots)
+
+// 80级贴膜：部位、系列、品级与属性（当前仅防具，后续扩展首饰/特殊装备）。
+// 暴击为暴击值，按 CRIT_VALUE_PER_CRIT_RATE 换算暴击率；力智%/物魔攻% 站街生效，计入站街总百分比。
+export const FILM_80_ARMOR_SLOTS = [
+  { key: 'shoulder', label: '头肩' },
+  { key: 'top', label: '上衣' },
+  { key: 'pants', label: '下装' },
+  { key: 'belt', label: '腰带' },
+  { key: 'shoes', label: '鞋' }
+]
+
+export const FILM_80_GRADES = [
+  { key: 'artifact', label: '神器' },
+  { key: 'epic', label: '史诗' },
+  { key: 'legacy', label: '传世' }
+]
+
+export const FILM_80_SERIES = [
+  {
+    key: 'huamian',
+    label: '花冕系列',
+    grades: [
+      {
+        key: 'artifact',
+        label: '神器',
+        slots: {
+          shoulder: { damageBonus: 10, intPercent: 7 },
+          top: { intPercent: 16 },
+          pants: { intPercent: 7, atkPercent: 10 },
+          belt: { damageBonus: 10, intPercent: 7 },
+          shoes: { critDamageBonus: 13, intPercent: 7 }
+        }
+      },
+      {
+        key: 'epic',
+        label: '史诗',
+        slots: {
+          shoulder: { damageBonus: 11, intPercent: 8 },
+          top: { intPercent: 18 },
+          pants: { intPercent: 8, atkPercent: 11 },
+          belt: { damageBonus: 11, intPercent: 8 },
+          shoes: { critDamageBonus: 14, intPercent: 8 }
+        }
+      },
+      {
+        key: 'legacy',
+        label: '传世',
+        slots: {
+          shoulder: { damageBonus: 12, intPercent: 8 },
+          top: { intPercent: 19 },
+          pants: { intPercent: 8, atkPercent: 12 },
+          belt: { damageBonus: 12, intPercent: 8 },
+          shoes: { critDamageBonus: 15, intPercent: 8 }
+        }
+      }
+    ]
+  },
+  {
+    key: 'huajin',
+    label: '花烬系列',
+    grades: [
+      {
+        key: 'artifact',
+        label: '神器',
+        slots: {
+          shoulder: { damageBonus: 11, critValue: 70 },
+          top: { intPercent: 10, critValue: 70 },
+          pants: { atkPercent: 11, critValue: 70 },
+          belt: { damageBonus: 11, critValue: 70 },
+          shoes: { critDamageBonus: 15, critValue: 70 }
+        }
+      },
+      {
+        key: 'epic',
+        label: '史诗',
+        slots: {
+          shoulder: { damageBonus: 12, critValue: 80 },
+          top: { intPercent: 11, critValue: 80 },
+          pants: { atkPercent: 12, critValue: 80 },
+          belt: { damageBonus: 12, critValue: 80 },
+          shoes: { critDamageBonus: 16, critValue: 80 }
+        }
+      },
+      {
+        key: 'legacy',
+        label: '传世',
+        slots: {
+          shoulder: { damageBonus: 13, critValue: 80 },
+          top: { intPercent: 12, critValue: 80 },
+          pants: { atkPercent: 13, critValue: 80 },
+          belt: { damageBonus: 13, critValue: 80 },
+          shoes: { critDamageBonus: 17, critValue: 80 }
+        }
+      }
+    ]
+  }
+]
+
+export const FILM_80_OPTIONS = FILM_80_SERIES.flatMap(series =>
+  series.grades.map(grade => ({
+    key: `${series.key}-${grade.key}`,
+    seriesKey: series.key,
+    seriesLabel: series.label,
+    gradeKey: grade.key,
+    gradeLabel: grade.label,
+    label: `${series.label}·${grade.label}`,
+    slots: grade.slots
+  }))
+)
+
+export const FILM_80_OPTION_MAP = Object.fromEntries(FILM_80_OPTIONS.map(option => [option.key, option]))

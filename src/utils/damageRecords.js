@@ -32,6 +32,9 @@ const withRecordDefaults = (record) => {
     filmSelections: record.filmSelections && typeof record.filmSelections === 'object'
       ? record.filmSelections
       : null,
+    film80Selections: record.film80Selections && typeof record.film80Selections === 'object'
+      ? record.film80Selections
+      : null,
     quickSelectState: record.quickSelectState && typeof record.quickSelectState === 'object'
       ? record.quickSelectState
       : null,
@@ -71,6 +74,7 @@ const isValidRecord = (record) => {
     (record.buffSkillAttackActive === undefined || typeof record.buffSkillAttackActive === 'boolean') &&
     (record.passiveSkillAttack ?? 0) <= (record.standingSkillAttack ?? 0) &&
     (record.filmSelections === undefined || record.filmSelections === null || typeof record.filmSelections === 'object') &&
+    (record.film80Selections === undefined || record.film80Selections === null || typeof record.film80Selections === 'object') &&
     (record.quickSelectState === undefined || record.quickSelectState === null || typeof record.quickSelectState === 'object') &&
     (record.customAdjustments === undefined || record.customAdjustments === null || typeof record.customAdjustments === 'object') &&
     Array.isArray(record.skillAttackEntries) &&

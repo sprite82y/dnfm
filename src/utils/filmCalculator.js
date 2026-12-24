@@ -1,4 +1,9 @@
-import { CRIT_VALUE_PER_CRIT_RATE, FILM_SLOTS } from '../constants/filmData'
+import {
+  CRIT_VALUE_PER_CRIT_RATE,
+  FILM_80_ARMOR_SLOTS,
+  FILM_80_OPTION_MAP,
+  FILM_SLOTS
+} from '../constants/filmData'
 import { CUSTOM_ADJUSTMENT_FIELDS } from '../constants/damageData'
 import { calculateStatChange, calculateStatConversion } from './statCalculator'
 
@@ -31,6 +36,37 @@ export const normalizeFilmSelections = (source) => {
     }
   })
   return selections
+}
+
+export const createFilm80Selections = () => {
+  const selections = {}
+  FILM_80_ARMOR_SLOTS.forEach(slot => {
+    selections[slot.key] = null
+  })
+  return selections
+}
+
+export const normalizeFilm80Selections = (source) => {
+  const selections = createFilm80Selections()
+  if (!source || typeof source !== 'object') return selections
+  FILM_80_ARMOR_SLOTS.forEach(slot => {
+    const optionKey = source[slot.key]
+    if (typeof optionKey !== 'string') return
+    const option = FILM_80_OPTION_MAP[optionKey]
+    if (option && option.slots[slot.key]) selections[slot.key] = optionKey
+  })
+  return selections
+}
+
+// 同一部位只能穿戴一件贴膜：75级与80级贴膜互斥；数据里同时存在时保留80级贴膜
+export const resolveFilmSlotConflicts = (filmSelections, film80Selections) => {
+  const normalized75 = normalizeFilmSelections(filmSelections)
+  const normalized80 = normalizeFilm80Selections(film80Selections)
+  FILM_80_ARMOR_SLOTS.forEach(slot => {
+    if (!normalized80[slot.key]) return
+    normalized75[slot.key] = { enabled: false, word1: null, word2: null }
+  })
+  return { filmSelections: normalized75, film80Selections: normalized80 }
 }
 
 export const createEmptyFilmStats = () => ({
@@ -142,6 +178,35 @@ export const aggregateFilmStats = (selections = {}) => {
     critRateIncrease: totals.critValue / CRIT_VALUE_PER_CRIT_RATE + totals.critRate
   }
 }
+
+/**
+ * 汇总80级贴膜属性。selections 形如 { shoulder: 'huamian-legacy', top: null, ... }
+ * 80级贴膜全部属性站街生效，返回结构与75级贴膜一致，便于统一叠加与展示。
+ */
+export const aggregateFilm80Stats = (selections = {}) => {
+  const totals = createEmptyFilmStats()
+  let selectedSlotCount = 0
+  FILM_80_ARMOR_SLOTS.forEach(slot => {
+    const optionKey = selections[slot.key]
+    const option = typeof optionKey === 'string' ? FILM_80_OPTION_MAP[optionKey] : null
+    const stats = option && option.slots[slot.key]
+    if (!stats) return
+    addFilmStats(totals, stats)
+    selectedSlotCount += 1
+  })
+  return {
+    ...totals,
+    selectedSlotCount,
+    critRateIncrease: totals.critValue / CRIT_VALUE_PER_CRIT_RATE + totals.critRate
+  }
+}
+
+// 80级贴膜的力智%/物魔攻% 已计入站街总百分比，进图增量里需要剔除，避免重复叠加。
+export const toInDungeonFilm80Stats = (stats = {}) => ({
+  ...stats,
+  intPercent: 0,
+  atkPercent: 0
+})
 
 /**
  * 根据站街面板 + 贴膜词条固定/百分比加成，计算进图后的力智与物魔攻。

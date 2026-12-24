@@ -48,15 +48,29 @@ import {
   recordClassUsage
 } from '../src/utils/classUsage.js'
 import { findClassBranch, sumSkillStats } from '../src/constants/classData.js'
-import { CRIT_VALUE_PER_CRIT_RATE, FILM_GROUPS, FILM_SLOTS } from '../src/constants/filmData.js'
 import {
+  CRIT_VALUE_PER_CRIT_RATE,
+  FILM_80_ARMOR_SLOTS,
+  FILM_80_GRADES,
+  FILM_80_OPTIONS,
+  FILM_80_OPTION_MAP,
+  FILM_80_SERIES,
+  FILM_GROUPS,
+  FILM_SLOTS
+} from '../src/constants/filmData.js'
+import {
+  aggregateFilm80Stats,
   aggregateFilmStats,
   calculateFilmPanel,
   createCustomStats,
   createEmptyCustomAdjustments,
   createEmptyFilmStats,
+  createFilm80Selections,
   mergeFilmStats,
-  normalizeCustomAdjustments
+  normalizeCustomAdjustments,
+  normalizeFilm80Selections,
+  resolveFilmSlotConflicts,
+  toInDungeonFilm80Stats
 } from '../src/utils/filmCalculator.js'
 import {
   calculateDragonProgress,
@@ -985,6 +999,7 @@ test('旧版伤害倍率记录缺少新增字段时按默认值兼容', () => {
   delete legacyRecord.intPercent
   delete legacyRecord.atkPercent
   delete legacyRecord.filmSelections
+  delete legacyRecord.film80Selections
   delete legacyRecord.quickSelectState
 
   const normalized = normalizeDamageRecords([legacyRecord])
@@ -999,7 +1014,28 @@ test('旧版伤害倍率记录缺少新增字段时按默认值兼容', () => {
   assert.equal(normalized[0].intPercent, 0)
   assert.equal(normalized[0].atkPercent, 0)
   assert.equal(normalized[0].filmSelections, null)
+  assert.equal(normalized[0].film80Selections, null)
   assert.equal(normalized[0].quickSelectState, null)
+})
+
+test('80级防具贴膜选择随记录保存与恢复', () => {
+  const film80Selections = {
+    shoulder: 'huamian-legacy',
+    top: 'huajin-epic',
+    pants: null,
+    belt: 'huajin-artifact',
+    shoes: 'huamian-artifact'
+  }
+  const records = addDamageRecord([], { ...makeDamageRecord(0), film80Selections })
+  assert.equal(records.length, 1)
+  assert.deepEqual(records[0].film80Selections, film80Selections)
+
+  // 持久化后重新读取仍需保留80级贴膜选择
+  const reloaded = normalizeDamageRecords(JSON.parse(JSON.stringify(records)))
+  assert.deepEqual(reloaded[0].film80Selections, film80Selections)
+
+  // 非对象类型会被过滤
+  assert.equal(normalizeDamageRecords([{ ...makeDamageRecord(1), film80Selections: 'bad' }]).length, 0)
 })
 
 test('快速选择的力智/物魔攻勾选状态随记录保存与恢复', () => {
@@ -1164,6 +1200,185 @@ test('贴膜固定/百分比属性计算进图力智与物魔攻', () => {
   assert.ok(Math.abs(result.newBaseAtk - 138) < 1e-9)
   const expectedPanelAtk = ((5000 / 1.3 + 200) * 1.35 / 250) * 138 * 1.28
   assert.ok(Math.abs(result.newPanelAtk - expectedPanelAtk) < 1e-9)
+})
+
+// ---------- 80级防具贴膜 ----------
+
+test('80级防具贴膜字典：花冕/花烬 × 神器/史诗/传世 共 30 条属性', () => {
+  assert.deepEqual(FILM_80_ARMOR_SLOTS.map(slot => slot.label), ['头肩', '上衣', '下装', '腰带', '鞋'])
+  assert.deepEqual(FILM_80_SERIES.map(series => series.label), ['花冕系列', '花烬系列'])
+  assert.deepEqual(FILM_80_GRADES.map(grade => grade.label), ['神器', '史诗', '传世'])
+  assert.deepEqual(FILM_80_OPTIONS.map(option => option.key), [
+    'huamian-artifact',
+    'huamian-epic',
+    'huamian-legacy',
+    'huajin-artifact',
+    'huajin-epic',
+    'huajin-legacy'
+  ])
+
+  const expectedSlots = {
+    'huamian-artifact': {
+      shoulder: { damageBonus: 10, intPercent: 7 },
+      top: { intPercent: 16 },
+      pants: { intPercent: 7, atkPercent: 10 },
+      belt: { damageBonus: 10, intPercent: 7 },
+      shoes: { critDamageBonus: 13, intPercent: 7 }
+    },
+    'huamian-epic': {
+      shoulder: { damageBonus: 11, intPercent: 8 },
+      top: { intPercent: 18 },
+      pants: { intPercent: 8, atkPercent: 11 },
+      belt: { damageBonus: 11, intPercent: 8 },
+      shoes: { critDamageBonus: 14, intPercent: 8 }
+    },
+    'huamian-legacy': {
+      shoulder: { damageBonus: 12, intPercent: 8 },
+      top: { intPercent: 19 },
+      pants: { intPercent: 8, atkPercent: 12 },
+      belt: { damageBonus: 12, intPercent: 8 },
+      shoes: { critDamageBonus: 15, intPercent: 8 }
+    },
+    'huajin-artifact': {
+      shoulder: { damageBonus: 11, critValue: 70 },
+      top: { intPercent: 10, critValue: 70 },
+      pants: { atkPercent: 11, critValue: 70 },
+      belt: { damageBonus: 11, critValue: 70 },
+      shoes: { critDamageBonus: 15, critValue: 70 }
+    },
+    'huajin-epic': {
+      shoulder: { damageBonus: 12, critValue: 80 },
+      top: { intPercent: 11, critValue: 80 },
+      pants: { atkPercent: 12, critValue: 80 },
+      belt: { damageBonus: 12, critValue: 80 },
+      shoes: { critDamageBonus: 16, critValue: 80 }
+    },
+    'huajin-legacy': {
+      shoulder: { damageBonus: 13, critValue: 80 },
+      top: { intPercent: 12, critValue: 80 },
+      pants: { atkPercent: 13, critValue: 80 },
+      belt: { damageBonus: 13, critValue: 80 },
+      shoes: { critDamageBonus: 17, critValue: 80 }
+    }
+  }
+  Object.entries(expectedSlots).forEach(([key, slots]) => {
+    assert.deepEqual(FILM_80_OPTION_MAP[key].slots, slots)
+  })
+})
+
+test('80级防具贴膜按部位汇总属性，暴击值换算暴击率', () => {
+  const stats = aggregateFilm80Stats({
+    shoulder: 'huamian-legacy', // 黄字12% 力智8%
+    top: 'huajin-epic', // 力智11% 暴击80
+    pants: 'huajin-legacy', // 物魔攻13% 暴击80
+    belt: null,
+    shoes: 'huamian-artifact' // 暴伤13% 力智7%
+  })
+
+  assert.equal(stats.selectedSlotCount, 4)
+  assert.equal(stats.damageBonus, 12)
+  assert.equal(stats.intPercent, 8 + 11 + 7)
+  assert.equal(stats.atkPercent, 13)
+  assert.equal(stats.critValue, 160)
+  assert.equal(stats.critDamageBonus, 13)
+  assert.ok(Math.abs(stats.critRateIncrease - 160 / CRIT_VALUE_PER_CRIT_RATE) < 1e-9)
+  assert.equal(stats.flatInt, 0)
+  assert.equal(stats.skillAttack, 0)
+
+  const empty = aggregateFilm80Stats({})
+  assert.equal(empty.selectedSlotCount, 0)
+  assert.equal(empty.intPercent, 0)
+  // 非法选项、非防具部位与非字符串选择都会被忽略
+  const invalid = aggregateFilm80Stats({ shoulder: 'not-a-film', weapon: 'huamian-legacy', top: 123 })
+  assert.equal(invalid.selectedSlotCount, 0)
+})
+
+test('80级防具贴膜选择默认全空并过滤非法选项', () => {
+  assert.deepEqual(createFilm80Selections(), {
+    shoulder: null,
+    top: null,
+    pants: null,
+    belt: null,
+    shoes: null
+  })
+
+  const normalized = normalizeFilm80Selections({
+    shoulder: 'huajin-epic',
+    top: 'bad-key',
+    pants: null,
+    belt: 'huamian-legacy',
+    shoes: 123
+  })
+  assert.deepEqual(normalized, {
+    shoulder: 'huajin-epic',
+    top: null,
+    pants: null,
+    belt: 'huamian-legacy',
+    shoes: null
+  })
+  assert.deepEqual(normalizeFilm80Selections(null), createFilm80Selections())
+})
+
+test('同一部位只能穿戴一件贴膜：80级贴膜与75级贴膜互斥', () => {
+  const resolved = resolveFilmSlotConflicts({
+    shoulder: { enabled: true, word1: 'damage', word2: 'intPercent' },
+    top: { enabled: true, word1: 'critValue', word2: 'intPercent' },
+    weapon: { enabled: true, word1: 'damage', word2: 'skillAttack' }
+  }, {
+    shoulder: 'huamian-legacy'
+  })
+
+  // 头肩选了80级贴膜后，75级头肩被取消；其他部位与其他75级贴膜保留
+  assert.equal(resolved.filmSelections.shoulder.enabled, false)
+  assert.equal(resolved.filmSelections.shoulder.word1, null)
+  assert.equal(resolved.filmSelections.shoulder.word2, null)
+  assert.equal(resolved.filmSelections.top.enabled, true)
+  assert.equal(resolved.filmSelections.top.word1, 'critValue')
+  assert.equal(resolved.filmSelections.weapon.enabled, true)
+  assert.equal(resolved.film80Selections.shoulder, 'huamian-legacy')
+
+  // 没有80级贴膜时75级贴膜保持不变
+  const only75 = resolveFilmSlotConflicts({
+    shoulder: { enabled: true, word1: 'damage', word2: 'intPercent' }
+  }, {})
+  assert.equal(only75.filmSelections.shoulder.enabled, true)
+  assert.equal(only75.filmSelections.shoulder.word1, 'damage')
+  assert.equal(only75.film80Selections.shoulder, null)
+})
+
+test('80级防具贴膜站街生效：力智%/物魔攻%计入站街总百分比，不重复作为进图增量', () => {
+  const stats = aggregateFilm80Stats({
+    shoulder: 'huamian-legacy', // 黄字12% 力智8%
+    pants: 'huajin-artifact' // 物魔攻11% 暴击70
+  })
+  assert.equal(stats.intPercent, 8)
+  assert.equal(stats.atkPercent, 11)
+
+  // 80级贴膜的力智%/物魔攻%已经包含在站街总百分比中
+  const standingIntPercent = 30 + stats.intPercent
+  const standingAtkPercent = 20 + stats.atkPercent
+  const inDungeon = toInDungeonFilm80Stats(stats)
+  assert.equal(inDungeon.intPercent, 0)
+  assert.equal(inDungeon.atkPercent, 0)
+  assert.equal(inDungeon.damageBonus, 12)
+  assert.equal(inDungeon.critValue, 70)
+
+  const panel = calculateFilmPanel({
+    panelInt: 5000,
+    panelAtk: 3000,
+    intPercent: standingIntPercent,
+    atkPercent: standingAtkPercent,
+    filmStats: inDungeon
+  })
+  // 站街面板已含80级贴膜的力智%/物魔攻%，进图不应再次放大
+  assert.ok(Math.abs(panel.baseInt - 5000 / 1.38) < 1e-9)
+  assert.ok(Math.abs(panel.newPanelInt - 5000) < 1e-9)
+  assert.ok(Math.abs(panel.newPanelAtk - 3000) < 1e-9)
+
+  // 伤害词条仍进入伤害乘区
+  const merged = mergeFilmStats(createEmptyFilmStats(), inDungeon)
+  assert.equal(merged.damageBonus, 12)
+  assert.ok(Math.abs(merged.critRateIncrease - 70 / CRIT_VALUE_PER_CRIT_RATE) < 1e-9)
 })
 
 // ---------- 自定义属性微调 ----------

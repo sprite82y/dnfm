@@ -2,7 +2,7 @@
   <PageLayout
     title="伤害倍率计算器"
     icon="💥"
-    subtitle="汇总站街面板、75级贴膜与各类伤害词条，计算进图面板、最终倍率与预期伤害"
+    subtitle="汇总站街面板、75/80级贴膜与各类伤害词条，计算进图面板、最终倍率与预期伤害"
   >
     <div class="row g-4">
       <div class="col-lg-5">
@@ -117,7 +117,7 @@
               <h6 class="text-uppercase text-muted small fw-bold mb-0">站街面板</h6>
               <div class="d-flex flex-wrap gap-2">
                 <button type="button" class="btn btn-sm btn-outline-primary" @click="showFilmQuickSelect = true">
-                  ⚡ 快速选择（力智 / 物魔攻 / 贴膜）
+                  ⚡ 快速选择（力智 / 物魔攻 / 75·80级贴膜）
                 </button>
               </div>
             </div>
@@ -151,7 +151,7 @@
                 <div class="input-group">
                   <input
                     id="intPercent"
-                    :value="classPassiveStats.intPercent > 0 ? classStandingIntPercent : input.intPercent"
+                    :value="standingIntPercentExtra > 0 ? classStandingIntPercent : input.intPercent"
                     type="number"
                     min="0"
                     step="0.1"
@@ -167,7 +167,7 @@
                 <div class="input-group">
                   <input
                     id="atkPercent"
-                    :value="classPassiveStats.atkPercent > 0 ? classStandingAtkPercent : input.atkPercent"
+                    :value="standingAtkPercentExtra > 0 ? classStandingAtkPercent : input.atkPercent"
                     type="number"
                     min="0"
                     step="0.1"
@@ -193,9 +193,9 @@
                 <span class="ms-1">（较站街 {{ formatSignedPercent(panelIntChangeRate * 100) }}）</span>
               </div>
               <div v-else>填写完整站街面板后，自动计算含贴膜的进图物魔攻与进图力智。</div>
-              <div class="mt-1">已选贴膜：<strong>{{ filmStats.selectedSlotCount }}/{{ FILM_SLOTS.length }}</strong> 处<span>（{{ filmSummaryText }}）</span></div>
+              <div class="mt-1">已选贴膜：<strong>{{ filmTotalCount }}/{{ FILM_SLOTS.length }}</strong> 处<span>（{{ filmSummaryText }}）</span></div>
               <div v-if="hasCustomAdjustment" class="mt-1">自定义微调：{{ customSummaryText }}</div>
-              <div class="mt-1 text-muted">贴膜固定属性已包含在站街面板中，本页只叠加词条1/词条2；CD类、特定技能强化和刷新暂不支持计算。</div>
+              <div class="mt-1 text-muted">75级贴膜固定属性已包含在站街面板中，本页只叠加词条1/词条2（进图生效）；80级贴膜站街生效，力智%/物魔攻%已计入站街总百分比。CD类、特定技能强化和刷新暂不支持计算。</div>
             </div>
 
             <h6 class="text-uppercase text-muted small fw-bold mb-3">伤害词条</h6>
@@ -845,6 +845,7 @@
                         <div>
                           技攻 站街 <span :class="{ 'summary-diff': record.diff.standingSkillAttack }">{{ formatPercent(record.standingSkillAttack) }}</span> / 被动 <span :class="{ 'summary-diff': record.diff.passiveSkillAttack }">{{ formatPercent(record.passiveSkillAttack) }}</span> / buff <span :class="{ 'summary-diff': record.diff.buffSkillAttack }">{{ formatPercent(record.buffSkillAttack) }}</span> / 额外 <span :class="{ 'summary-diff': record.diff.extraSkillAttackCount }">{{ record.extraSkillAttackCount }}</span> 条 ｜ 贴膜 <span :class="{ 'summary-diff': record.diff.filmCount }">{{ record.filmCount }}</span> 处（黄字/白字/异常/暴击/属强已含贴膜加成）<span v-if="record.customAdjustmentCount > 0" :class="{ 'summary-diff': record.diff.customAdjustmentCount }"> ｜ 微调 {{ record.customAdjustmentCount }} 项</span>
                         </div>
+                        <div v-if="record.film80SummaryText" class="mt-1">80级贴膜：{{ record.film80SummaryText }}</div>
                         <div v-if="record.note" class="mt-1 text-break" style="white-space: pre-wrap;">备注：{{ record.note }}</div>
                       </td>
                       <td class="text-center text-nowrap">
@@ -903,6 +904,7 @@
             <div class="border-top mt-3 pt-3 small text-muted">
               <div><strong>进图力智</strong> = (基础力智 + 贴膜固定力智) × (1 + 力智% / 100 + 贴膜力智% / 100)</div>
               <div><strong>进图物魔攻</strong> = (进图力智 ÷ 250) × (基础物魔攻 + 贴膜固定物魔攻) × (1 + 物魔攻% / 100 + 贴膜物魔攻% / 100)</div>
+              <div class="mt-1">80级贴膜站街生效：力智%/物魔攻%已计入上式站街总百分比（力智% / 物魔攻%），黄字/暴击/暴伤直接计入伤害乘区，不再作为进图加成重复叠加；上式「贴膜」指75级贴膜词条与微调/主动技能的进图加成。</div>
               <div v-if="classAtkPassiveMultiplicative">
                 {{ classAtkPassiveSkillNames }}的物魔攻被动 {{ formatSignedPercent(classPassiveStats.atkPercent) }} 按独立乘区：
                 (1 + 物魔攻% / 100 + 贴膜物魔攻% / 100) 需再 × (1 + {{ formatPercent(classPassiveStats.atkPercent) }})。
@@ -1030,6 +1032,7 @@
         :class-atk-percent="classPassiveStats.atkPercent"
         :class-atk-percent-multiplicative="classAtkPassiveMultiplicative"
         :film-selections="filmSelections"
+        :film-80-selections="film80Selections"
         :quick-state="quickSelectState"
         :custom-adjustments="customAdjustments"
         @apply="applyFilmQuickSelect"
@@ -1050,9 +1053,27 @@ import {
   ELEMENT_STRENGTH_PER_100_PERCENT,
   MAX_CRIT_RATE
 } from '../constants/damageData'
-import { CRIT_VALUE_PER_CRIT_RATE, FILM_SLOTS } from '../constants/filmData'
+import {
+  CRIT_VALUE_PER_CRIT_RATE,
+  FILM_80_ARMOR_SLOTS,
+  FILM_80_OPTIONS,
+  FILM_80_OPTION_MAP,
+  FILM_SLOTS
+} from '../constants/filmData'
 import { calculateDamageDifferenceRate, calculateDamageMultiplier, calculateExpectedDamage } from '../utils/damageCalculator'
-import { aggregateFilmStats, calculateFilmPanel, createCustomStats, createEmptyCustomAdjustments, createFilmSelections, mergeFilmStats, normalizeCustomAdjustments, normalizeFilmSelections } from '../utils/filmCalculator'
+import {
+  aggregateFilm80Stats,
+  aggregateFilmStats,
+  calculateFilmPanel,
+  createCustomStats,
+  createEmptyCustomAdjustments,
+  createFilm80Selections,
+  createFilmSelections,
+  mergeFilmStats,
+  normalizeCustomAdjustments,
+  resolveFilmSlotConflicts,
+  toInDungeonFilm80Stats
+} from '../utils/filmCalculator'
 import { BUFF_SKILL_ATTACK_PRESETS, DRAGON_SCALE, MAGIC_SEAL_STATS, PASSIVE_SKILL_ATTACK_PRESETS, calculateGraduationGaps } from '../constants/statData'
 import {
   calculateDragonProgress,
@@ -1111,12 +1132,22 @@ const createEmptyInput = () => ({
 
 const input = ref(createEmptyInput())
 const filmSelections = ref(createFilmSelections(false))
+const film80Selections = ref(createFilm80Selections())
 const filmStats = computed(() => aggregateFilmStats(filmSelections.value))
+const film80Stats = computed(() => aggregateFilm80Stats(film80Selections.value))
+// 已选贴膜部位数（75级 + 80级；同一部位互斥，合计不超过 12 处）
+const filmTotalCount = computed(() => filmStats.value.selectedSlotCount + film80Stats.value.selectedSlotCount)
+// 80级贴膜站街生效：力智%/物魔攻%计入站街总百分比，这里剔除百分比，只保留进图仍要叠加的伤害词条
+const film80InDungeonStats = computed(() => toInDungeonFilm80Stats(film80Stats.value))
 // 快速选择里的自定义属性微调：补充/扣减暴击值、力智、物魔攻、属强与部分词条
 const customAdjustments = ref(createEmptyCustomAdjustments())
 const customStats = computed(() => createCustomStats(customAdjustments.value))
-// 贴膜词条 + 自定义微调，统一参与面板与伤害计算
-const combinedStats = computed(() => mergeFilmStats(filmStats.value, customStats.value))
+// 贴膜词条 + 80级贴膜伤害词条 + 自定义微调，统一参与面板与伤害计算
+const combinedStats = computed(() => mergeFilmStats(
+  filmStats.value,
+  film80InDungeonStats.value,
+  customStats.value
+))
 // TODO(职业): 技能数据补齐后接入计算——
 //   classPassiveStats 的 intPercent / atkPercent 并入站街总百分比（面板无独立选项）；
 //   classActiveStats 作为进图加成叠加到面板与伤害乘区（勾选的主动技能）。
@@ -1216,12 +1247,14 @@ const setPercentFieldFromTotal = (key, event, classPercent) => {
   }
   input.value[key] = Math.round((value - classPercent) * 1e6) / 1e6
 }
-const onIntPercentInput = (event) => setPercentFieldFromTotal('intPercent', event, classPassiveStats.value.intPercent)
-const onAtkPercentInput = (event) => setPercentFieldFromTotal(
-  'atkPercent',
-  event,
-  classAtkPassiveMultiplicative.value ? 0 : classPassiveStats.value.atkPercent
+// 站街总百分比中自动计入的部分：职业被动 + 80级贴膜（站街生效）
+const standingIntPercentExtra = computed(() => classPassiveStats.value.intPercent + film80Stats.value.intPercent)
+const standingAtkPercentExtra = computed(() =>
+  (classAtkPassiveMultiplicative.value ? 0 : classPassiveStats.value.atkPercent) +
+  film80Stats.value.atkPercent
 )
+const onIntPercentInput = (event) => setPercentFieldFromTotal('intPercent', event, standingIntPercentExtra.value)
+const onAtkPercentInput = (event) => setPercentFieldFromTotal('atkPercent', event, standingAtkPercentExtra.value)
 
 const percentFields = [
   { key: 'yellowDamage', label: '伤害（黄字）' },
@@ -1324,11 +1357,10 @@ const panelValidationMessage = computed(() => {
   return ''
 })
 
-// 站街总百分比 = 用户输入 + 职业被动（力智% / 物魔攻% 面板无独立选项，需并入站街）
-const classStandingIntPercent = computed(() => valueOrZero(input.value.intPercent) + classPassiveStats.value.intPercent)
+// 站街总百分比 = 用户输入 + 职业被动 + 80级贴膜（力智% / 物魔攻% 面板无独立选项，需并入站街）
+const classStandingIntPercent = computed(() => valueOrZero(input.value.intPercent) + standingIntPercentExtra.value)
 // 剑魔的物魔攻被动按独立乘区，不并入站街总百分比
-const classStandingAtkPercent = computed(() => valueOrZero(input.value.atkPercent) +
-  (classAtkPassiveMultiplicative.value ? 0 : classPassiveStats.value.atkPercent))
+const classStandingAtkPercent = computed(() => valueOrZero(input.value.atkPercent) + standingAtkPercentExtra.value)
 // 职业主动技能里的力智% / 物魔攻% 属进图加成（技能技攻已由「技能buff技攻」字段计入，不在此重复）
 const classActivePanelStats = computed(() => ({
   intPercent: classActiveStats.value.intPercent,
@@ -1484,7 +1516,7 @@ const currentSummary = computed(() => ({
   passiveSkillAttack: valueOrZero(input.value.passiveSkillAttack),
   buffSkillAttack: valueOrZero(input.value.buffSkillAttack),
   extraSkillAttackCount: input.value.skillAttackEntries.filter(entry => valueOrZero(entry.value) > 0).length,
-  filmCount: filmStats.value.selectedSlotCount,
+  filmCount: filmTotalCount.value,
   customAdjustmentCount: CUSTOM_ADJUSTMENT_FIELDS.filter(field => {
     const value = customAdjustments.value[field.key]
     return Number.isFinite(value) && value !== 0
@@ -1495,9 +1527,11 @@ const currentSummary = computed(() => ({
 const samePercentText = (a, b) => formatPercent(valueOrZero(a)) === formatPercent(valueOrZero(b))
 const sameNumberText = (a, b) => formatNumber(valueOrZero(a)) === formatNumber(valueOrZero(b))
 
+// 贴膜概要展示：75级词条 + 80级贴膜（站街生效）
+const filmDisplayStats = computed(() => mergeFilmStats(filmStats.value, film80Stats.value))
 const filmSummaryText = computed(() => {
-  const stats = filmStats.value
-  if (stats.selectedSlotCount === 0) return '未选择贴膜'
+  const stats = filmDisplayStats.value
+  if (filmTotalCount.value === 0) return '未选择贴膜'
   const parts = []
   if (stats.flatInt > 0 || stats.intPercent > 0) {
     parts.push(`力智${stats.flatInt > 0 ? ` +${formatNumber(stats.flatInt)}` : ''}${stats.intPercent > 0 ? `${stats.flatInt > 0 ? ' / ' : ''}+${formatPercent(stats.intPercent)}` : ''}`)
@@ -1577,7 +1611,7 @@ const skillAttackDetail = computed(() => {
 const hasAnyInput = computed(() => {
   if ([input.value.panelInt, input.value.panelAtk].some(value => !isBlank(value))) return true
   if (percentFields.some(({ key }) => !isBlank(input.value[key]) && input.value[key] !== 0)) return true
-  if (filmStats.value.selectedSlotCount > 0) return true
+  if (filmTotalCount.value > 0) return true
   if (hasCustomAdjustment.value) return true
   return input.value.skillAttackEntries.some(entry => !isBlank(entry.value) && entry.value !== 0)
 })
@@ -1587,8 +1621,10 @@ const canSave = computed(() => Boolean(result.value) && hasAnyInput.value)
 const oldestSavedRecord = computed(() => savedRecords.value[savedRecords.value.length - 1] || null)
 
 const getRecordFilmStats = (record) => aggregateFilmStats(record.filmSelections || {})
+const getRecordFilm80Stats = (record) => aggregateFilm80Stats(record.film80Selections || {})
 const getRecordStats = (record) => mergeFilmStats(
   getRecordFilmStats(record),
+  toInDungeonFilm80Stats(getRecordFilm80Stats(record)),
   createCustomStats(record.customAdjustments)
 )
 
@@ -1610,11 +1646,13 @@ const getRecordPanel = (record) => {
     return null
   }
   const { passive, active, atkPercentPassiveMultiplicative } = getRecordClassStats(record)
+  const film80Stats = getRecordFilm80Stats(record)
   return calculateFilmPanel({
     panelInt: record.panelInt,
     panelAtk: record.panelAtk,
-    intPercent: valueOrZero(record.intPercent) + passive.intPercent,
-    atkPercent: valueOrZero(record.atkPercent) + (atkPercentPassiveMultiplicative ? 0 : passive.atkPercent),
+    intPercent: valueOrZero(record.intPercent) + passive.intPercent + film80Stats.intPercent,
+    atkPercent: valueOrZero(record.atkPercent) +
+      (atkPercentPassiveMultiplicative ? 0 : passive.atkPercent) + film80Stats.atkPercent,
     atkPercentMultiplier: atkPercentPassiveMultiplicative ? 1 + passive.atkPercent / 100 : 1,
     filmStats: mergeFilmStats(getRecordStats(record), {
       intPercent: active.intPercent,
@@ -1644,6 +1682,7 @@ const getRecordAttack = (record) => {
 
 const savedRecordRows = computed(() => savedRecords.value.map(record => {
   const filmStats = getRecordFilmStats(record)
+  const film80Stats = getRecordFilm80Stats(record)
   const recordGroup = findClassGroup(record.classSelection?.groupKey)
   const recordBranch = findClassBranch(record.classSelection?.groupKey, record.classSelection?.branchKey)
   const classLabel = recordBranch ? recordBranch.label : '未选择'
@@ -1659,7 +1698,14 @@ const savedRecordRows = computed(() => savedRecords.value.map(record => {
   const recordExpectedDamage = result.expectedDamage ?? null
   const current = currentSummary.value
   const extraSkillAttackCount = record.skillAttackEntries.filter(value => value > 0).length
-  const filmCount = filmStats.selectedSlotCount
+  const filmCount = filmStats.selectedSlotCount + film80Stats.selectedSlotCount
+  const film80SummaryText = FILM_80_ARMOR_SLOTS
+    .map(slot => {
+      const option = FILM_80_OPTION_MAP[record.film80Selections?.[slot.key]]
+      return option ? `${slot.label} ${option.label}` : ''
+    })
+    .filter(Boolean)
+    .join('、')
   const customAdjustmentCount = CUSTOM_ADJUSTMENT_FIELDS.filter(field => {
     const value = record.customAdjustments?.[field.key]
     return Number.isFinite(value) && value !== 0
@@ -1678,6 +1724,7 @@ const savedRecordRows = computed(() => savedRecords.value.map(record => {
     comparisonRate: calculateDamageDifferenceRate(recordExpectedDamage, expectedDamage.value),
     extraSkillAttackCount,
     filmCount,
+    film80SummaryText,
     customAdjustmentCount,
     // 与当前页输入逐项对比，供模板高亮不一致的数值；只有同职业才比对
     diff: sameClass ? {
@@ -1784,6 +1831,7 @@ const createRecord = () => ({
   buffSkillAttack: valueOrZero(input.value.buffSkillAttack),
   skillAttackEntries: input.value.skillAttackEntries.map(entry => valueOrZero(entry.value)),
   filmSelections: JSON.parse(JSON.stringify(filmSelections.value)),
+  film80Selections: JSON.parse(JSON.stringify(film80Selections.value)),
   quickSelectState: quickSelectState.value ? JSON.parse(JSON.stringify(quickSelectState.value)) : null,
   customAdjustments: { ...customAdjustments.value },
   classSelection: { ...classSelection.value },
@@ -1803,7 +1851,9 @@ const applyFilmQuickSelect = (payload) => {
   if (!payload) return
   input.value.intPercent = payload.intPercent
   input.value.atkPercent = payload.atkPercent
-  filmSelections.value = normalizeFilmSelections(payload.filmSelections)
+  const resolvedFilms = resolveFilmSlotConflicts(payload.filmSelections, payload.film80Selections)
+  filmSelections.value = resolvedFilms.filmSelections
+  film80Selections.value = resolvedFilms.film80Selections
   quickSelectState.value = payload.quickState || null
   customAdjustments.value = normalizeCustomAdjustments(payload.customAdjustments)
 }
@@ -1904,7 +1954,9 @@ const applyRecord = (record) => {
       ? record.skillAttackEntries.map(value => createSkillAttackEntry(value))
       : [createSkillAttackEntry(0)]
   }
-  filmSelections.value = normalizeFilmSelections(record.filmSelections)
+  const resolvedFilms = resolveFilmSlotConflicts(record.filmSelections, record.film80Selections)
+  filmSelections.value = resolvedFilms.filmSelections
+  film80Selections.value = resolvedFilms.film80Selections
   quickSelectState.value = record.quickSelectState && typeof record.quickSelectState === 'object'
     ? record.quickSelectState
     : null
@@ -1939,6 +1991,13 @@ const buildRecordCopyPayload = (record, rawRecord) => {
     const word2 = slot.word2Options.find(option => option.key === selection.word2)
     if (!word1 && !word2) return
     filmSummary[slot.label] = [word1 && word1.label, word2 && word2.label].filter(Boolean).join(' / ')
+  })
+
+  // 80级贴膜只列已选择的部位
+  const film80Summary = {}
+  FILM_80_ARMOR_SLOTS.forEach(slot => {
+    const option = FILM_80_OPTION_MAP[record.film80Selections?.[slot.key]]
+    if (option) film80Summary[slot.label] = option.label
   })
 
   // 自定义微调只列非 0 项
@@ -1980,6 +2039,7 @@ const buildRecordCopyPayload = (record, rawRecord) => {
       额外技攻: extraSkillAttack.length > 0 ? extraSkillAttack : '无'
     },
     贴膜: Object.keys(filmSummary).length > 0 ? filmSummary : '无',
+    '80级贴膜': Object.keys(film80Summary).length > 0 ? film80Summary : '无',
     自定义微调: Object.keys(customSummary).length > 0 ? customSummary : '无',
     职业主动技能: activeSkillLabels.length > 0 ? activeSkillLabels : '无',
     // 供「导入 JSON」无损还原（其他设备/重新导入时使用）
@@ -2049,6 +2109,19 @@ const buildFilmSelectionsFromSummary = (summary) => {
   return selections
 }
 
+// 从“复制”摘要里的中文标签还原80级贴膜选择
+const buildFilm80SelectionsFromSummary = (summary) => {
+  const selections = createFilm80Selections()
+  if (!summary || typeof summary !== 'object') return selections
+  FILM_80_ARMOR_SLOTS.forEach(slot => {
+    const label = summary[slot.label]
+    if (typeof label !== 'string') return
+    const option = FILM_80_OPTIONS.find(item => item.label === label)
+    if (option && option.slots[slot.key]) selections[slot.key] = option.key
+  })
+  return selections
+}
+
 // 从“复制”摘要里的中文标签还原自定义微调
 const buildCustomAdjustmentsFromSummary = (summary) => {
   const adjustments = createEmptyCustomAdjustments()
@@ -2070,40 +2143,44 @@ const resolveClassFromLabel = (labelText) => {
   return { groupKey: group.key, branchKey: branch ? branch.key : null }
 }
 
-// 原始记录（含 filmSelections / classSelection 等），直接规整成可保存记录
-const buildRecordFromRaw = (raw) => ({
-  id: createRecordId(),
-  savedAt: Number.isFinite(raw.savedAt) ? raw.savedAt : Date.now(),
-  note: typeof raw.note === 'string' ? raw.note : '',
-  attack: isBlank(raw.attack) ? null : raw.attack,
-  panelInt: Number.isFinite(raw.panelInt) ? raw.panelInt : null,
-  panelAtk: Number.isFinite(raw.panelAtk) ? raw.panelAtk : null,
-  intPercent: valueOrZero(raw.intPercent),
-  atkPercent: valueOrZero(raw.atkPercent),
-  yellowDamage: valueOrZero(raw.yellowDamage),
-  whiteDamage: valueOrZero(raw.whiteDamage),
-  abnormalDamage: valueOrZero(raw.abnormalDamage),
-  critRate: valueOrZero(raw.critRate),
-  critDamageBonus: valueOrZero(raw.critDamageBonus),
-  elementalStrength: valueOrZero(raw.elementalStrength),
-  elementalResistance: Number.isFinite(raw.elementalResistance) ? raw.elementalResistance : 0,
-  elementalWhite: valueOrZero(raw.elementalWhite),
-  standingSkillAttack: valueOrZero(raw.standingSkillAttack),
-  passiveSkillAttack: valueOrZero(raw.passiveSkillAttack),
-  buffSkillAttack: valueOrZero(raw.buffSkillAttack),
-  skillAttackEntries: Array.isArray(raw.skillAttackEntries) && raw.skillAttackEntries.length > 0
-    ? raw.skillAttackEntries.map(value => valueOrZero(value))
-    : [0],
-  filmSelections: raw.filmSelections && typeof raw.filmSelections === 'object' ? raw.filmSelections : null,
-  quickSelectState: raw.quickSelectState && typeof raw.quickSelectState === 'object' ? raw.quickSelectState : null,
-  customAdjustments: raw.customAdjustments && typeof raw.customAdjustments === 'object' ? raw.customAdjustments : null,
-  classSelection: raw.classSelection && typeof raw.classSelection === 'object'
-    ? raw.classSelection
-    : { groupKey: null, branchKey: null },
-  classActiveToggles: raw.classActiveToggles && typeof raw.classActiveToggles === 'object'
-    ? { ...raw.classActiveToggles }
-    : {}
-})
+// 原始记录（含 filmSelections / film80Selections / classSelection 等），直接规整成可保存记录
+const buildRecordFromRaw = (raw) => {
+  const resolvedFilms = resolveFilmSlotConflicts(raw.filmSelections, raw.film80Selections)
+  return {
+    id: createRecordId(),
+    savedAt: Number.isFinite(raw.savedAt) ? raw.savedAt : Date.now(),
+    note: typeof raw.note === 'string' ? raw.note : '',
+    attack: isBlank(raw.attack) ? null : raw.attack,
+    panelInt: Number.isFinite(raw.panelInt) ? raw.panelInt : null,
+    panelAtk: Number.isFinite(raw.panelAtk) ? raw.panelAtk : null,
+    intPercent: valueOrZero(raw.intPercent),
+    atkPercent: valueOrZero(raw.atkPercent),
+    yellowDamage: valueOrZero(raw.yellowDamage),
+    whiteDamage: valueOrZero(raw.whiteDamage),
+    abnormalDamage: valueOrZero(raw.abnormalDamage),
+    critRate: valueOrZero(raw.critRate),
+    critDamageBonus: valueOrZero(raw.critDamageBonus),
+    elementalStrength: valueOrZero(raw.elementalStrength),
+    elementalResistance: Number.isFinite(raw.elementalResistance) ? raw.elementalResistance : 0,
+    elementalWhite: valueOrZero(raw.elementalWhite),
+    standingSkillAttack: valueOrZero(raw.standingSkillAttack),
+    passiveSkillAttack: valueOrZero(raw.passiveSkillAttack),
+    buffSkillAttack: valueOrZero(raw.buffSkillAttack),
+    skillAttackEntries: Array.isArray(raw.skillAttackEntries) && raw.skillAttackEntries.length > 0
+      ? raw.skillAttackEntries.map(value => valueOrZero(value))
+      : [0],
+    filmSelections: resolvedFilms.filmSelections,
+    film80Selections: resolvedFilms.film80Selections,
+    quickSelectState: raw.quickSelectState && typeof raw.quickSelectState === 'object' ? raw.quickSelectState : null,
+    customAdjustments: raw.customAdjustments && typeof raw.customAdjustments === 'object' ? raw.customAdjustments : null,
+    classSelection: raw.classSelection && typeof raw.classSelection === 'object'
+      ? raw.classSelection
+      : { groupKey: null, branchKey: null },
+    classActiveToggles: raw.classActiveToggles && typeof raw.classActiveToggles === 'object'
+      ? { ...raw.classActiveToggles }
+      : {}
+  }
+}
 
 // 从“复制”摘要（无原始数据时）尽量还原记录
 const buildRecordFromSummary = (summary) => {
@@ -2120,6 +2197,10 @@ const buildRecordFromSummary = (summary) => {
     })
   }
   const extraSkillAttack = summary['技攻'] && Array.isArray(skill['额外技攻']) ? skill['额外技攻'] : []
+  const resolvedFilms = resolveFilmSlotConflicts(
+    buildFilmSelectionsFromSummary(summary['贴膜']),
+    buildFilm80SelectionsFromSummary(summary['80级贴膜'] ?? summary['80级防具贴膜'])
+  )
   return {
     id: createRecordId(),
     savedAt: Date.now(),
@@ -2140,7 +2221,8 @@ const buildRecordFromSummary = (summary) => {
     passiveSkillAttack: valueOrZero(skill['技能被动技攻']),
     buffSkillAttack: valueOrZero(skill['技能buff技攻']),
     skillAttackEntries: extraSkillAttack.map(value => valueOrZero(value)).slice(0, 50),
-    filmSelections: buildFilmSelectionsFromSummary(summary['贴膜']),
+    filmSelections: resolvedFilms.filmSelections,
+    film80Selections: resolvedFilms.film80Selections,
     quickSelectState: null,
     customAdjustments: buildCustomAdjustmentsFromSummary(summary['自定义微调']),
     classSelection,
@@ -2155,7 +2237,7 @@ const parseImportRecord = (obj) => {
     return buildRecordFromRaw(obj['原始数据'])
   }
   // 直接粘贴原始记录对象
-  if ('filmSelections' in obj || 'skillAttackEntries' in obj) {
+  if ('filmSelections' in obj || 'film80Selections' in obj || 'skillAttackEntries' in obj) {
     return buildRecordFromRaw(obj)
   }
   // 仅粘贴“复制”摘要时按中文标签还原
@@ -2259,6 +2341,7 @@ const jumpToSavedRecords = async () => {
 const resetInput = () => {
   input.value = createEmptyInput()
   filmSelections.value = createFilmSelections(false)
+  film80Selections.value = createFilm80Selections()
   quickSelectState.value = null
   customAdjustments.value = createEmptyCustomAdjustments()
   classSelection.value = createEmptyClassSelection()
