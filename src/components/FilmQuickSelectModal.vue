@@ -66,7 +66,7 @@
                     <div v-if="group.type === 'toggle'" class="form-check form-switch mb-0">
                       <input
                         :id="`damage-quick-${quickTab}-${group.key}`"
-                        :checked="quickSelectionFor(group)"
+                        :checked="quickSelectionFor(group) === true"
                         class="form-check-input"
                         type="checkbox"
                         @change="toggleQuickToggle(group)"
@@ -435,7 +435,8 @@ const film80DraftSelections = ref(createFilm80Selections())
 const customDraft = ref(createEmptyCustomAdjustments())
 const quickPercentDirty = ref({ int: false, atk: false, setPotential: false })
 
-const quickSelectionFor = (group) => Boolean(quickDraftSelections.value[group.percentType]?.[group.key])
+// 单选返回选中的数值，开关返回 boolean；单选按钮需要和 option.value 按数值比较
+const quickSelectionFor = (group) => quickDraftSelections.value[group.percentType]?.[group.key]
 const quickIntTotal = computed(() => calculateQuickTotal(
   'int',
   quickDraftSelections.value.int,
