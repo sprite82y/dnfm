@@ -56,7 +56,9 @@ import {
   FILM_80_OPTION_MAP,
   FILM_80_SERIES,
   FILM_GROUPS,
-  FILM_SLOTS
+  FILM_SLOTS,
+  FILM_TOTAL_SLOT_COUNT,
+  LEGACY_75_ARMOR_FILM_SLOTS
 } from '../src/constants/filmData.js'
 import {
   aggregateFilm80Stats,
@@ -67,6 +69,7 @@ import {
   createEmptyFilmStats,
   createFilm80Selections,
   mergeFilmStats,
+  migrateLegacyArmorFilmSelections,
   normalizeCustomAdjustments,
   normalizeFilm80Selections,
   resolveFilmSlotConflicts,
@@ -421,8 +424,7 @@ test('百分比快速选择数据保持游戏内数值', () => {
   const atkGroups = byKey('atk')
 
   assert.deepEqual(intGroups.top.options.map(option => option.value), [52, 56, 60, 64])
-  assert.equal(intGroups.film.value, 8)
-  assert.equal(intGroups.film.default, true)
+  assert.equal(intGroups.film, undefined)
   assert.deepEqual(intGroups.accessory.options.map(option => option.value), [20, 30, 40, 50, 60])
   assert.equal(intGroups.setPotential.shared, true)
   assert.deepEqual(intGroups.setPotential.grades, ['稀有', '神器', '史诗', '传世', '超凡'])
@@ -441,8 +443,7 @@ test('百分比快速选择数据保持游戏内数值', () => {
   assert.equal(atkGroups.weaponCostume.default, 10)
   assert.deepEqual(atkGroups.weaponCostume.options.map(option => option.value), [10, 5])
   assert.deepEqual(atkGroups.pants.options.map(option => option.value), [50, 56, 62, 68])
-  assert.equal(atkGroups.film.value, 8)
-  assert.equal(atkGroups.film.default, true)
+  assert.equal(atkGroups.film, undefined)
   assert.deepEqual(atkGroups.earring.options.map(option => option.value), [20, 35, 50, 65, 80])
   assert.equal(atkGroups.halo.value, 3)
   assert.equal(atkGroups.halo.default, true)
@@ -458,8 +459,8 @@ test('百分比快速选择数据保持游戏内数值', () => {
 test('装备毕业提升空间按部位当前档位与最高档位求差', () => {
   // 示例：上衣 史诗(60)→传世(64) +4；辅助装备 神器(30)→超凡(60) +30，合计 34%
   const gaps = calculateGraduationGaps({
-    int: { top: 60, film: true, accessory: 30 },
-    atk: { weapon: 180, weaponCostume: 10, pants: 68, film: true, earring: 80, halo: true }
+    int: { top: 60, accessory: 30 },
+    atk: { weapon: 180, weaponCostume: 10, pants: 68, earring: 80, halo: true }
   })
   assert.equal(gaps.int.total, 34)
   assert.deepEqual(gaps.int.rows.map(row => [row.key, row.currentLabel, row.maxLabel, row.gap]), [
@@ -1088,14 +1089,13 @@ test('旧版记录中的属性伤害合并进属性白字', () => {
 
 // ---------- 75级贴膜 ----------
 
-test('75级贴膜字典覆盖 12 个装备部位', () => {
+test('75级贴膜字典仅保留武器/首饰/特殊装备，防具贴膜已下线', () => {
   assert.equal(CRIT_VALUE_PER_CRIT_RATE, 41.4)
-  assert.equal(FILM_SLOTS.length, 12)
-  assert.deepEqual(FILM_GROUPS.map(group => group.label), ['武器', '防具', '首饰', '特殊装备'])
-  assert.deepEqual(
-    FILM_GROUPS.find(group => group.key === 'armor').slots.map(slot => slot.label),
-    ['头肩', '上衣', '下装', '腰带', '鞋']
-  )
+  assert.equal(FILM_SLOTS.length, 7)
+  assert.equal(FILM_TOTAL_SLOT_COUNT, 12)
+  assert.deepEqual(FILM_GROUPS.map(group => group.label), ['武器', '首饰', '特殊装备'])
+  assert.equal(FILM_GROUPS.some(group => group.key === 'armor'), false)
+  assert.equal(FILM_SLOTS.some(slot => ['shoulder', 'top', 'pants', 'belt', 'shoes'].includes(slot.key)), false)
 
   const byKey = Object.fromEntries(FILM_SLOTS.map(slot => [slot.key, slot]))
   assert.deepEqual(byKey.weapon.word1Options.map(option => option.label), [
@@ -1107,47 +1107,49 @@ test('75级贴膜字典覆盖 12 个装备部位', () => {
   assert.deepEqual(byKey.weapon.word1Options[0].stats, { flatInt: 200 })
   assert.deepEqual(byKey.weapon.word2Options.map(option => option.label), ['技攻 +5%', '异常伤害 +5%'])
   assert.deepEqual(byKey.weapon.word2Options[0].stats, { skillAttack: 5 })
-  assert.deepEqual(byKey.top.word2Options.map(option => option.label), ['伤害 +5%', '异常伤害 +1.8%'])
-  assert.deepEqual(byKey.shoulder.word2Options.map(option => option.label), ['力智 +5%', '属性白字 +2%'])
-  assert.deepEqual(byKey.shoulder.word2Options[1].stats, { elementalWhite: 2 })
   assert.deepEqual(byKey.necklace.word2Options.map(option => option.label), ['物魔攻 +7%', '物魔攻 +8%', '属强 +16'])
   assert.deepEqual(byKey.ring.word2Options.map(option => option.label), ['附加伤害 +6%', '附加伤害 +7%', '属强 +16'])
   assert.deepEqual(byKey.bracelet.word2Options.map(option => option.label), ['技攻 +2.5%', '异常伤害 +1.8%'])
   assert.deepEqual(byKey.bracelet.word2Options[1].stats, { abnormalDamage: 1.8 })
   assert.deepEqual(byKey.earring.word2Options.map(option => option.label), ['技攻 +2.5%', '异常伤害 +1.8%'])
   assert.deepEqual(byKey.earring.word2Options[1].stats, { abnormalDamage: 1.8 })
+
+  // 旧防具贴膜数据仅用于迁移
+  assert.deepEqual(LEGACY_75_ARMOR_FILM_SLOTS.map(slot => slot.label), ['头肩', '上衣', '下装', '腰带', '鞋'])
+  const legacyTop = LEGACY_75_ARMOR_FILM_SLOTS.find(slot => slot.key === 'top')
+  assert.deepEqual(legacyTop.word2Options.map(option => option.label), ['伤害 +5%', '异常伤害 +1.8%'])
+  const legacyShoulder = LEGACY_75_ARMOR_FILM_SLOTS.find(slot => slot.key === 'shoulder')
+  assert.deepEqual(legacyShoulder.word2Options.map(option => option.label), ['力智 +5%', '属性白字 +2%'])
+  assert.deepEqual(legacyShoulder.word2Options[1].stats, { elementalWhite: 2 })
 })
 
 test('贴膜词条按已启用部位汇总，未启用部位不计入', () => {
   const selections = {
     weapon: { enabled: true, word1: 'damage', word2: 'skillAttack' },
-    top: { enabled: true, word1: 'damage', word2: 'abnormal' },
-    shoulder: { enabled: false, word1: 'critValue', word2: 'intPercent' }
+    bracelet: { enabled: true, word1: 'damage', word2: 'abnormal' },
+    necklace: { enabled: false, word1: 'critDamage', word2: 'atk7' }
   }
   const stats = aggregateFilmStats(selections)
 
   assert.equal(stats.selectedSlotCount, 2)
   assert.equal(stats.flatInt, 0)
   assert.equal(stats.elementalStrength, 0)
-  assert.equal(stats.damageBonus, 12) // 武器10 + 上衣词条1 2
+  assert.equal(stats.damageBonus, 12) // 武器10 + 手镯词条1 2
   assert.equal(stats.additionalDamage, 0)
   assert.equal(stats.abnormalDamage, 1.8)
   assert.equal(stats.skillAttack, 5)
   assert.ok(Math.abs(stats.critRateIncrease) < 1e-9)
 
-  const critStats = aggregateFilmStats({
-    shoulder: { enabled: true, word1: 'critValue', word2: 'intPercent' }
+  const necklaceStats = aggregateFilmStats({
+    necklace: { enabled: true, word1: 'atk', word2: 'atk7' }
   })
-  assert.equal(critStats.critValue, 40)
-  assert.equal(critStats.intPercent, 5)
-  assert.ok(Math.abs(critStats.critRateIncrease - 40 / 41.4) < 1e-9)
+  assert.equal(necklaceStats.flatAtk, 13)
+  assert.equal(necklaceStats.atkPercent, 7)
 
-  // 防具词条2 的「属性白字 +2%」计入属性白字词条，不再作为独立属性伤害
-  const whiteStats = aggregateFilmStats({
-    shoulder: { enabled: true, word1: 'damage', word2: 'elementalWhite' }
+  const critDamageStats = aggregateFilmStats({
+    bracelet: { enabled: true, word1: 'critDamage', word2: null }
   })
-  assert.equal(whiteStats.elementalWhite, 2)
-  assert.equal(whiteStats.damageBonus, 2)
+  assert.equal(critDamageStats.critDamageBonus, 3)
 })
 
 test('贴膜词条里的多条技攻按乘算合并', () => {
@@ -1319,31 +1321,81 @@ test('80级防具贴膜选择默认全空并过滤非法选项', () => {
   assert.deepEqual(normalizeFilm80Selections(null), createFilm80Selections())
 })
 
-test('同一部位只能穿戴一件贴膜：80级贴膜与75级贴膜互斥', () => {
+test('80级贴膜与75级非防具贴膜按部位并存，旧75防具贴膜选择被移除', () => {
   const resolved = resolveFilmSlotConflicts({
-    shoulder: { enabled: true, word1: 'damage', word2: 'intPercent' },
-    top: { enabled: true, word1: 'critValue', word2: 'intPercent' },
-    weapon: { enabled: true, word1: 'damage', word2: 'skillAttack' }
+    weapon: { enabled: true, word1: 'damage', word2: 'skillAttack' },
+    bracelet: { enabled: true, word1: 'damage', word2: 'abnormal' },
+    shoulder: { enabled: true, word1: 'damage', word2: 'intPercent' }
   }, {
     shoulder: 'huamian-legacy'
   })
 
-  // 头肩选了80级贴膜后，75级头肩被取消；其他部位与其他75级贴膜保留
-  assert.equal(resolved.filmSelections.shoulder.enabled, false)
-  assert.equal(resolved.filmSelections.shoulder.word1, null)
-  assert.equal(resolved.filmSelections.shoulder.word2, null)
-  assert.equal(resolved.filmSelections.top.enabled, true)
-  assert.equal(resolved.filmSelections.top.word1, 'critValue')
+  assert.equal('shoulder' in resolved.filmSelections, false)
   assert.equal(resolved.filmSelections.weapon.enabled, true)
+  assert.equal(resolved.filmSelections.weapon.word1, 'damage')
+  assert.equal(resolved.filmSelections.bracelet.enabled, true)
   assert.equal(resolved.film80Selections.shoulder, 'huamian-legacy')
+})
 
-  // 没有80级贴膜时75级贴膜保持不变
-  const only75 = resolveFilmSlotConflicts({
-    shoulder: { enabled: true, word1: 'damage', word2: 'intPercent' }
-  }, {})
-  assert.equal(only75.filmSelections.shoulder.enabled, true)
-  assert.equal(only75.filmSelections.shoulder.word1, 'damage')
-  assert.equal(only75.film80Selections.shoulder, null)
+test('旧75级防具贴膜选择迁移到自定义属性微调并移除防具选择', () => {
+  const migrated = migrateLegacyArmorFilmSelections({
+    weapon: { enabled: true, word1: 'damage', word2: 'skillAttack' },
+    shoulder: { enabled: true, word1: 'damage', word2: 'intPercent' },
+    top: { enabled: true, word1: 'critValue', word2: 'abnormal' },
+    pants: { enabled: true, word1: 'int', word2: 'elementalWhite' },
+    belt: { enabled: false, word1: 'atk', word2: 'intPercent' },
+    shoes: { enabled: true, word1: 'atk', word2: 'elementalWhite' }
+  }, {
+    damageBonus: 3,
+    flatInt: 10,
+    elementalWhite: 1
+  })
+
+  assert.equal(migrated.migrated, true)
+  // 防具部位全部从贴膜选择中移除，非防具部位保留
+  assert.deepEqual(Object.keys(migrated.filmSelections), ['weapon'])
+  assert.equal(migrated.filmSelections.weapon.enabled, true)
+  // 词条1/词条2 按 stats 累加到已有微调上
+  assert.equal(migrated.customAdjustments.damageBonus, 5) // 原有3 + 头肩词条1 2
+  assert.equal(migrated.customAdjustments.intPercent, 5)
+  assert.equal(migrated.customAdjustments.critValue, 40)
+  assert.equal(migrated.customAdjustments.abnormalDamage, 1.8)
+  assert.equal(migrated.customAdjustments.flatInt, 50) // 原有10 + 下装词条1 40
+  assert.equal(migrated.customAdjustments.elementalWhite, 5) // 原有1 + 下装2 + 鞋2
+  assert.equal(migrated.customAdjustments.flatAtk, 13)
+  // 停用部位不计入
+  assert.equal(migrated.customAdjustments.atkPercent, 0)
+
+  // 再迁移一次不会重复累加
+  const again = migrateLegacyArmorFilmSelections(migrated.filmSelections, migrated.customAdjustments)
+  assert.equal(again.migrated, false)
+  assert.deepEqual(again.customAdjustments, migrated.customAdjustments)
+})
+
+test('旧伤害倍率记录加载时把75防具贴膜迁移到自定义微调', () => {
+  const legacyRecord = {
+    ...makeDamageRecord(0),
+    filmSelections: {
+      weapon: { enabled: true, word1: 'damage', word2: 'skillAttack' },
+      shoulder: { enabled: true, word1: 'damage', word2: 'intPercent' },
+      top: { enabled: true, word1: 'critValue', word2: 'damage' }
+    },
+    customAdjustments: { damageBonus: 1 }
+  }
+  const normalized = normalizeDamageRecords([legacyRecord])
+
+  assert.equal(normalized.length, 1)
+  assert.equal('shoulder' in normalized[0].filmSelections, false)
+  assert.equal('top' in normalized[0].filmSelections, false)
+  assert.equal(normalized[0].filmSelections.weapon.enabled, true)
+  assert.equal(normalized[0].customAdjustments.damageBonus, 8) // 原有1 + 头肩词条1 2 + 上衣词条2 5
+  assert.equal(normalized[0].customAdjustments.intPercent, 5)
+  assert.equal(normalized[0].customAdjustments.critValue, 40)
+
+  // 再次归一化不重复累加
+  const again = normalizeDamageRecords(normalized)
+  assert.deepEqual(again[0].customAdjustments, normalized[0].customAdjustments)
+  assert.deepEqual(again[0].filmSelections, normalized[0].filmSelections)
 })
 
 test('80级防具贴膜站街生效：力智%/物魔攻%计入站街总百分比，不重复作为进图增量', () => {
@@ -1386,7 +1438,7 @@ test('80级防具贴膜站街生效：力智%/物魔攻%计入站街总百分比
 test('自定义微调默认全为 0，并允许负数', () => {
   const empty = createEmptyCustomAdjustments()
   assert.deepEqual(Object.values(empty), Object.values(empty).map(() => 0))
-  assert.equal(Object.keys(empty).length, 10)
+  assert.equal(Object.keys(empty).length, 12)
 
   const normalized = normalizeCustomAdjustments({
     flatInt: -100,
@@ -1395,6 +1447,8 @@ test('自定义微调默认全为 0，并允许负数', () => {
     elementalStrength: -20,
     intPercent: 5,
     damageBonus: -2.5,
+    abnormalDamage: 1.8,
+    elementalWhite: 2,
     atkPercent: undefined
   })
   assert.equal(normalized.flatInt, -100)
@@ -1403,6 +1457,8 @@ test('自定义微调默认全为 0，并允许负数', () => {
   assert.equal(normalized.elementalStrength, -20)
   assert.equal(normalized.intPercent, 5)
   assert.equal(normalized.damageBonus, -2.5)
+  assert.equal(normalized.abnormalDamage, 1.8)
+  assert.equal(normalized.elementalWhite, 2)
   assert.equal(normalized.atkPercent, 0)
   assert.equal(normalized.additionalDamage, 0)
 
@@ -1417,6 +1473,8 @@ test('自定义微调折算为属性，暴击值按 41.4 换算暴击率', () =>
     elementalStrength: 20,
     damageBonus: 5,
     additionalDamage: 3,
+    abnormalDamage: 1.8,
+    elementalWhite: 2,
     intPercent: 2,
     atkPercent: -1
   })
@@ -1427,6 +1485,8 @@ test('自定义微调折算为属性，暴击值按 41.4 换算暴击率', () =>
   assert.equal(stats.elementalStrength, 20)
   assert.equal(stats.damageBonus, 5)
   assert.equal(stats.additionalDamage, 3)
+  assert.equal(stats.abnormalDamage, 1.8)
+  assert.equal(stats.elementalWhite, 2)
   assert.equal(stats.intPercent, 2)
   assert.equal(stats.atkPercent, -1)
   assert.ok(Math.abs(stats.critRateIncrease - 1) < 1e-9)

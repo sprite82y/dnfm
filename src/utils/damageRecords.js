@@ -1,5 +1,7 @@
 // 伤害倍率计算器的输入记录存储。
 // 记录按保存时间倒序排列：第 0 条最新，最后一条最早；最多保留 20 条。
+import { migrateLegacyArmorFilmSelections } from './filmCalculator'
+
 export const MAX_SAVED_DAMAGE_RECORDS = 20
 
 const STORAGE_KEY = 'dnfm.damageMultiplier.savedRecords'
@@ -16,7 +18,7 @@ const isNonNegativeNumber = (value) => Number.isFinite(value) && value >= 0
 // 属性伤害曾按独立乘区计算，确认与属性白字同义后，旧记录的取值合并进属性白字
 const withRecordDefaults = (record) => {
   const { elementalDamage, ...rest } = record
-  return {
+  const base = {
     ...rest,
     panelInt: Number.isFinite(record.panelInt) && record.panelInt > 0 ? record.panelInt : null,
     panelAtk: Number.isFinite(record.panelAtk) && record.panelAtk > 0 ? record.panelAtk : null,
@@ -41,6 +43,13 @@ const withRecordDefaults = (record) => {
     customAdjustments: record.customAdjustments && typeof record.customAdjustments === 'object'
       ? record.customAdjustments
       : null
+  }
+  // 75级防具贴膜已下线：把旧记录里的防具贴膜词条迁移到自定义属性微调
+  const migrated = migrateLegacyArmorFilmSelections(base.filmSelections, base.customAdjustments)
+  return {
+    ...base,
+    filmSelections: migrated.filmSelections,
+    customAdjustments: migrated.customAdjustments
   }
 }
 

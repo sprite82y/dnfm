@@ -82,13 +82,6 @@ export const PERCENT_QUICK_GROUPS = {
 			],
 		},
 		{
-			key: "film",
-			label: "贴膜",
-			type: "toggle",
-			value: 8,
-			default: true,
-		},
-		{
 			key: "accessory",
 			label: "辅助装备",
 			type: "single",
@@ -136,13 +129,6 @@ export const PERCENT_QUICK_GROUPS = {
 			],
 		},
 		{
-			key: "film",
-			label: "贴膜",
-			type: "toggle",
-			value: 8,
-			default: true,
-		},
-		{
 			key: "earring",
 			label: "耳环",
 			type: "single",
@@ -167,7 +153,7 @@ export const PERCENT_QUICK_GROUPS = {
 
 // 装备毕业提升空间：按「部位单选」的当前档位与最高档位之差，统计还差的力智%/物魔攻%。
 // 只统计已选择品级/武器档位的单选部位；未选择（null）的部位视为未配置、跳过。
-// 不含贴膜固定加成、套装潜能与开关类加成。
+// 不含套装潜能与开关类加成。
 const GRADUATION_SLOT_KEYS = {
 	int: ["top", "accessory"],
 	atk: ["weapon", "pants", "earring"],

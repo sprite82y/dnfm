@@ -17,10 +17,7 @@
           <div class="modal-body">
             <ul class="nav nav-pills mb-3">
               <li class="nav-item">
-                <button type="button" class="nav-link" :class="quickTab === 'int' ? 'active' : ''" @click="quickTab = 'int'">力智百分比</button>
-              </li>
-              <li class="nav-item">
-                <button type="button" class="nav-link" :class="quickTab === 'atk' ? 'active' : ''" @click="quickTab = 'atk'">物魔攻百分比</button>
+                <button type="button" class="nav-link" :class="quickTab === 'equip' ? 'active' : ''" @click="quickTab = 'equip'">装备选择</button>
               </li>
               <li class="nav-item">
                 <button type="button" class="nav-link" :class="quickTab === 'film' ? 'active' : ''" @click="quickTab = 'film'">75级贴膜</button>
@@ -35,46 +32,48 @@
 
             <div class="d-flex align-items-center gap-2 mb-3">
               <span class="badge" :class="tabScope.badgeClass">{{ tabScope.label }}</span>
-              <span class="small text-muted">{{ tabScope.description }}<template v-if="quickTab === 'atk' && classAtkPercentMultiplicative">（该职业的物魔攻被动按独立乘区，不在此百分比内）</template></span>
+              <span class="small text-muted">{{ tabScope.description }}<template v-if="quickTab === 'equip' && classAtkPercentMultiplicative">（该职业的物魔攻被动按独立乘区，不在此百分比内）</template></span>
             </div>
 
-            <template v-if="quickTab === 'int' || quickTab === 'atk'">
+            <template v-if="quickTab === 'equip'">
               <p class="small text-muted mb-3">
-                按部位选择，未选择按 0 计算；上衣贴膜 +8% 力智、下装贴膜 +8% 物魔攻可在对应页签勾选。80级贴膜的力智%/物魔攻%站街生效，会自动计入站街总百分比，无需在此勾选。
+                按部位选择，未选择按 0 计算。80级贴膜的力智%/物魔攻%站街生效，会自动计入站街总百分比，无需在此勾选。
               </p>
               <div
-                v-if="classPassivePercentOfTab > 0"
+                v-if="props.classIntPercent > 0 || props.classAtkPercent > 0"
                 class="alert alert-light border py-2 px-3 small mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2"
               >
-                <span>职业被动（{{ quickTab === 'atk' && classAtkPercentMultiplicative ? '独立乘区，自动计入，不可取消' : '自动计入「当前」，不可取消' }}）</span>
-                <span class="fw-semibold text-primary">
-                  {{ quickTab === 'int' ? '力智' : '物魔攻' }} +{{ formatPercent(classPassivePercentOfTab) }}
+                <span>
+                  职业被动（自动计入「当前」，不可取消<template v-if="classAtkPercentMultiplicative">；物魔攻被动按独立乘区</template>）
+                </span>
+                <span class="fw-semibold text-primary d-flex flex-wrap gap-2">
+                  <span v-if="props.classIntPercent > 0">力智 +{{ formatPercent(props.classIntPercent) }}</span>
+                  <span v-if="props.classAtkPercent > 0">物魔攻 +{{ formatPercent(props.classAtkPercent) }}</span>
                 </span>
               </div>
               <div class="row g-3">
-                <div v-for="group in quickGroups" :key="group.key" class="col-md-6">
+                <div v-for="group in quickEquipGroups" :key="group.key" class="col-md-6">
                   <div class="border rounded-3 p-3 h-100">
                     <div class="d-flex align-items-center justify-content-between mb-2">
-                      <span class="fw-bold">{{ quickGroupLabel(group) }}</span>
-                      <span class="badge bg-light text-secondary fw-normal">
-                        {{ group.type === 'toggle' ? '固定加成' : group.type === 'setPotential' ? '共享选择' : '单选' }}
+                      <span class="d-flex align-items-center gap-2">
+                        <span class="fw-bold">{{ group.label }}</span>
+                        <span class="badge" :class="group.percentBadgeClass">{{ group.percentLabel }}</span>
+                      </span>
+                      <span v-if="group.type !== 'setPotential'" class="badge bg-light text-secondary fw-normal">
+                        {{ group.type === 'toggle' ? '固定加成' : '单选' }}
                       </span>
                     </div>
                     <div v-if="group.type === 'toggle'" class="form-check form-switch mb-0">
                       <input
                         :id="`damage-quick-${quickTab}-${group.key}`"
-                        v-model="activeQuickSelections[group.key]"
+                        :checked="quickSelectionFor(group)"
                         class="form-check-input"
                         type="checkbox"
-                        :disabled="isFilmFixedToggleDisabled(group.key)"
-                        @change="markQuickPercentDirty"
+                        @change="toggleQuickToggle(group)"
                       />
                       <label class="form-check-label" :for="`damage-quick-${quickTab}-${group.key}`">
-                        {{ quickGroupLabel(group) }} <span class="text-primary fw-semibold">+{{ group.value }}%</span>
+                        {{ group.label }} <span class="text-primary fw-semibold">+{{ group.value }}%</span>
                       </label>
-                      <div v-if="isFilmFixedToggleDisabled(group.key)" class="form-text text-muted">
-                        已穿80级{{ quickTab === 'int' ? '上衣' : '下装' }}贴膜，75级贴膜固定 +{{ group.value }}% 不生效
-                      </div>
                     </div>
                     <div v-else-if="group.type === 'setPotential'" class="row g-2">
                       <div class="col-6">
@@ -111,8 +110,8 @@
                         :key="option.value"
                         type="button"
                         class="btn btn-sm"
-                        :class="activeQuickSelections[group.key] === option.value ? 'btn-primary' : 'btn-outline-secondary'"
-                        @click="toggleQuickOption(group.key, option.value)"
+                        :class="quickSelectionFor(group) === option.value ? 'btn-primary' : 'btn-outline-secondary'"
+                        @click="toggleQuickOption(group, option.value)"
                       >
                         {{ option.label }}<template v-if="!option.labelIncludesValue"> +{{ option.value }}%</template>
                       </button>
@@ -123,8 +122,11 @@
             </template>
 
             <template v-else-if="quickTab === 'film'">
+              <div class="alert alert-warning py-2 px-3 small mb-3" role="alert">
+                75防具贴膜已删除，旧数据迁移到微调页面
+              </div>
               <p class="small text-muted mb-3">
-                直接点击方块选择词条，再次点击已选方块可取消；每个部位可分别选择词条1和词条2。贴膜固定属性不在此处填写。同一部位只能穿戴一件贴膜，选择75级贴膜会自动取消该部位的80级贴膜；选择上衣/下装时同步恢复对应的固定 +8% 勾选。
+                直接点击方块选择词条，再次点击已选方块可取消；每个部位可分别选择词条1和词条2。贴膜固定属性不在此处填写。同一部位只能穿戴一件贴膜，选择75级贴膜会自动取消该部位的80级贴膜。
               </p>
               <div class="d-flex justify-content-end gap-2 mb-2">
                 <button type="button" class="btn btn-sm btn-outline-primary" @click="selectAllFilmDraft">全部选择</button>
@@ -180,7 +182,7 @@
 
             <template v-else-if="quickTab === 'film80'">
               <p class="small text-muted mb-3">
-                80级贴膜站街生效：力智%/物魔攻%计入站街总百分比，黄字/暴击/暴伤直接计入伤害乘区。点击方块选择，再次点击可取消；同一部位只能穿戴一件贴膜，选择80级贴膜会自动取消该部位的75级贴膜（上衣/下装还会取消对应的75级贴膜固定 +8% 勾选）。
+                80级贴膜站街生效：力智%/物魔攻%计入站街总百分比，黄字/暴击/暴伤直接计入伤害乘区。点击方块选择，再次点击可取消；同一部位只能穿戴一件贴膜，选择80级贴膜会自动取消该部位的75级贴膜。
               </p>
               <div class="d-flex justify-content-end gap-2 mb-2">
                 <button type="button" class="btn btn-sm btn-outline-secondary" @click="clearAllFilm80Draft">全部取消</button>
@@ -255,7 +257,7 @@
           <div class="modal-footer d-flex flex-wrap gap-2 justify-content-between align-items-end">
             <div class="small text-muted flex-grow-1" style="min-width: 0;">
               <div>当前：力智 {{ formatPercent(quickIntStanding) }} ｜ 物魔攻 {{ formatPercent(quickAtkStanding) }}</div>
-              <div>合计（进图）：力智 {{ formatPercent(quickIntGrand) }} ｜ 物魔攻 {{ formatPercent(quickAtkGrand) }} ｜ 贴膜：{{ quickFilmTotalCount }}/{{ FILM_SLOTS.length }} 处</div>
+              <div>合计（进图）：力智 {{ formatPercent(quickIntGrand) }} ｜ 物魔攻 {{ formatPercent(quickAtkGrand) }} ｜ 贴膜：{{ quickFilmTotalCount }}/{{ FILM_TOTAL_SLOT_COUNT }} 处</div>
               <div>
                 其中 力智 = {{ quickIntSource }} {{ formatPercent(quickIntApplied) }} + 职业被动 {{ formatPercent(props.classIntPercent) }} + 75级贴膜 {{ formatPercent(filmIntPercent) }} + 80级贴膜 {{ formatPercent(film80DraftIntPercent) }}<span v-if="customIntPercent !== 0"> + 微调 {{ formatSignedPercent(customIntPercent) }}</span>
                 <template v-if="classAtkPercentMultiplicative">
@@ -288,7 +290,8 @@ import {
   FILM_80_OPTIONS,
   FILM_80_SERIES,
   FILM_GROUPS,
-  FILM_SLOTS
+  FILM_SLOTS,
+  FILM_TOTAL_SLOT_COUNT
 } from '../constants/filmData'
 import { CUSTOM_ADJUSTMENT_FIELDS } from '../constants/damageData'
 import { PERCENT_QUICK_GROUPS } from '../constants/statData'
@@ -342,15 +345,29 @@ const formatFilm80SlotStats = (stats = {}) => FILM_80_STAT_FIELDS
   .map(field => `${field.label}+${stats[field.key]}${field.unit}`)
   .join(' ')
 
-// 面板计算器原有的贴膜固定加成：上衣贴膜 +8% 力智、下装贴膜 +8% 物魔攻
-const quickGroupLabel = (group) => {
-  if (group.key === 'film') {
-    return quickTab.value === 'int' ? '上衣贴膜' : '下装贴膜'
-  }
-  return group.label
-}
-
 const getQuickGroups = (type) => PERCENT_QUICK_GROUPS[type]
+
+// 力智与物魔攻的装备选择合并为同一页签：按装备部位列出，每组标明计入哪种百分比
+const quickEquipGroups = computed(() => {
+  const groups = []
+  const seen = new Set()
+  ;['int', 'atk'].forEach(type => {
+    getQuickGroups(type).forEach(group => {
+      if (seen.has(group.key)) return
+      seen.add(group.key)
+      const shared = group.key === 'setPotential'
+      groups.push({
+        ...group,
+        percentType: shared ? null : type,
+        percentLabel: shared ? '力智 / 物魔攻' : (type === 'int' ? '力智' : '物魔攻'),
+        percentBadgeClass: shared
+          ? 'bg-secondary-subtle text-secondary-emphasis'
+          : (type === 'int' ? 'bg-primary-subtle text-primary-emphasis' : 'bg-info-subtle text-info-emphasis')
+      })
+    })
+  })
+  return groups
+})
 
 const createQuickSelections = (type, useDefaults = true) => {
   const selections = {}
@@ -381,19 +398,14 @@ const calculateQuickTotal = (type, selections, grade, level) => {
   }, 0)
 }
 
-const quickTab = ref('int')
+const quickTab = ref('equip')
 
 // 各页签数据计入站街还是进图，用于在页签下方给出明确提示
 const TAB_SCOPES = {
-  int: {
+  equip: {
     label: '站街生效',
     badgeClass: 'text-bg-warning',
-    description: '此页填写的是站街面板的力智总百分比（75级贴膜固定 +8% 在此勾选，80级贴膜的力智%自动计入站街），用于倒推进图面板，本身不额外进图叠加。'
-  },
-  atk: {
-    label: '站街生效',
-    badgeClass: 'text-bg-warning',
-    description: '此页填写的是站街面板的物魔攻总百分比（75级贴膜固定 +8% 在此勾选，80级贴膜的物魔攻%自动计入站街），用于倒推进图面板，本身不额外进图叠加。'
+    description: '此页按装备部位填写站街面板的力智/物魔攻总百分比（80级贴膜自动计入站街），用于倒推进图面板，本身不额外进图叠加。'
   },
   film: {
     label: '进图生效',
@@ -411,7 +423,7 @@ const TAB_SCOPES = {
     description: '自定义属性微调在进图后叠加到进图面板与伤害乘区。'
   }
 }
-const tabScope = computed(() => TAB_SCOPES[quickTab.value] || TAB_SCOPES.int)
+const tabScope = computed(() => TAB_SCOPES[quickTab.value] || TAB_SCOPES.equip)
 const quickDraftSelections = ref({
   int: createQuickSelections('int'),
   atk: createQuickSelections('atk')
@@ -422,13 +434,8 @@ const filmDraftSelections = ref(createFilmSelections(false))
 const film80DraftSelections = ref(createFilm80Selections())
 const customDraft = ref(createEmptyCustomAdjustments())
 const quickPercentDirty = ref({ int: false, atk: false, setPotential: false })
-// 自动切换75级贴膜固定+8%时，若用户当前是手填百分比，只增减固定加成，不覆盖手填值
-const filmFixedAutoDelta = ref({ int: 0, atk: 0 })
-// 记录因80级上衣/下装贴膜而取消的75级固定+8%，取消80级贴膜时恢复
-const filmFixedToggleRestore = ref({ int: null, atk: null })
 
-const quickGroups = computed(() => quickTab.value === 'film' ? [] : getQuickGroups(quickTab.value))
-const activeQuickSelections = computed(() => quickDraftSelections.value[quickTab.value] || {})
+const quickSelectionFor = (group) => Boolean(quickDraftSelections.value[group.percentType]?.[group.key])
 const quickIntTotal = computed(() => calculateQuickTotal(
   'int',
   quickDraftSelections.value.int,
@@ -457,19 +464,13 @@ const film80DraftAtkPercent = computed(() => film80DraftStats.value.atkPercent)
 
 // 应用后写入输入框的百分比：本次没改动时保留页面当前输入，改动过才用快速选择合计
 const isPercentDirty = (type) => Boolean(quickPercentDirty.value[type] || quickPercentDirty.value.setPotential)
-const quickIntApplied = computed(() => isPercentDirty('int')
-  ? quickIntTotal.value
-  : props.intPercent + filmFixedAutoDelta.value.int)
-const quickAtkApplied = computed(() => isPercentDirty('atk')
-  ? quickAtkTotal.value
-  : props.atkPercent + filmFixedAutoDelta.value.atk)
+const quickIntApplied = computed(() => isPercentDirty('int') ? quickIntTotal.value : props.intPercent)
+const quickAtkApplied = computed(() => isPercentDirty('atk') ? quickAtkTotal.value : props.atkPercent)
 const quickIntSource = computed(() => isPercentDirty('int') ? '快速选择' : '当前输入')
 const quickAtkSource = computed(() => isPercentDirty('atk') ? '快速选择' : '当前输入')
 // 合计 = 输入框百分比 + 职业被动百分比 + 贴膜词条百分比 + 自定义微调百分比，即进图面板实际使用的力智/物魔攻百分比
 const customIntPercent = computed(() => customDraft.value.intPercent || 0)
 const customAtkPercent = computed(() => customDraft.value.atkPercent || 0)
-// 当前页签对应的职业被动百分比（站街生效、自动计入）
-const classPassivePercentOfTab = computed(() => (quickTab.value === 'int' ? props.classIntPercent : props.classAtkPercent))
 const quickIntStanding = computed(() =>
   props.intPercent + props.classIntPercent + appliedFilm80Stats.value.intPercent
 )
@@ -531,6 +532,11 @@ const buildSavedSelections = (type, saved) => {
       result[group.key] = result[group.key] === true
     }
   })
+  // 删除已下线的分组（如旧版75级贴膜固定 +8% 开关），避免把无效状态继续保存
+  const validKeys = new Set(getQuickGroups(type).filter(group => group.type !== 'setPotential').map(group => group.key))
+  Object.keys(result).forEach(key => {
+    if (!validKeys.has(key)) delete result[key]
+  })
   return result
 }
 
@@ -542,14 +548,9 @@ const initialize = () => {
   }
   quickDraftSetPotentialGrade.value = saved.setPotentialGrade ?? null
   quickDraftSetPotentialLevel.value = saved.setPotentialLevel ?? null
-  filmFixedAutoDelta.value = { int: 0, atk: 0 }
-  filmFixedToggleRestore.value = { int: null, atk: null }
   const resolvedFilms = resolveFilmSlotConflicts(props.filmSelections, props.film80Selections)
   filmDraftSelections.value = resolvedFilms.filmSelections
   film80DraftSelections.value = resolvedFilms.film80Selections
-  // 历史记录里若同时勾了75级固定+8%和80级上衣/下装贴膜，以80级贴膜为准
-  if (film80DraftSelections.value.top) quickDraftSelections.value.int.film = false
-  if (film80DraftSelections.value.pants) quickDraftSelections.value.atk.film = false
   customDraft.value = normalizeCustomAdjustments(props.customAdjustments)
   // 页面还没有手动填写百分比时，应用默认选项应同步到输入框；
   // 已手动填写（或从别处导入）时，只改贴膜不应覆盖用户输入。
@@ -558,27 +559,31 @@ const initialize = () => {
     atk: !Number.isFinite(props.atkPercent) || props.atkPercent === 0,
     setPotential: false
   }
-  quickTab.value = 'int'
+  quickTab.value = 'equip'
 }
 
 watch(() => props.open, (open) => {
   if (open) initialize()
 })
 
-const markQuickPercentDirty = () => {
-  if (quickTab.value === 'int' || quickTab.value === 'atk') {
-    quickPercentDirty.value[quickTab.value] = true
-  }
+const markQuickPercentDirty = (type) => {
+  if (type === 'int' || type === 'atk') quickPercentDirty.value[type] = true
 }
 
 const markSetPotentialDirty = () => {
   quickPercentDirty.value.setPotential = true
 }
 
-const toggleQuickOption = (key, value) => {
-  const selections = activeQuickSelections.value
-  selections[key] = selections[key] === value ? null : value
-  markQuickPercentDirty()
+const toggleQuickOption = (group, value) => {
+  const selections = quickDraftSelections.value[group.percentType]
+  selections[group.key] = selections[group.key] === value ? null : value
+  markQuickPercentDirty(group.percentType)
+}
+
+const toggleQuickToggle = (group) => {
+  const selections = quickDraftSelections.value[group.percentType]
+  selections[group.key] = !selections[group.key]
+  markQuickPercentDirty(group.percentType)
 }
 
 const handleSetPotentialGradeChange = () => {
@@ -611,49 +616,6 @@ const clearFilm80DraftSlot = (slotKey) => {
   if (slotKey in film80DraftSelections.value) film80DraftSelections.value[slotKey] = null
 }
 
-// 已穿80级上衣/下装贴膜时，75级贴膜固定 +8% 不可再勾选（同一部位只能穿戴一件贴膜）
-const isFilmFixedToggleDisabled = (groupKey) => {
-  if (groupKey !== 'film') return false
-  return quickTab.value === 'int'
-    ? Boolean(film80DraftSelections.value.top)
-    : Boolean(film80DraftSelections.value.pants)
-}
-
-const applyFilmFixedToggle = (type, nextValue) => {
-  const selections = quickDraftSelections.value[type]
-  const previousValue = selections.film
-  if (previousValue === nextValue) return
-  const filmGroup = getQuickGroups(type).find(group => group.key === 'film')
-  const filmValue = filmGroup ? filmGroup.value : 0
-  selections.film = nextValue
-  // 手填百分比时只调整固定加成差值；快速选择模式下直接按最新勾选合计
-  if (isPercentDirty(type)) return
-  filmFixedAutoDelta.value[type] +=
-    (nextValue ? filmValue : 0) - (previousValue ? filmValue : 0)
-}
-
-// 75级上衣/下装贴膜的固定 +8% 与80级贴膜互斥：穿80级时取消勾选，换回75级时恢复勾选
-const syncFilmFixedToggleForSlot = (slotKey, wearing80) => {
-  const type = slotKey === 'top' ? 'int' : slotKey === 'pants' ? 'atk' : null
-  if (!type) return
-  if (wearing80) {
-    if (quickDraftSelections.value[type].film) filmFixedToggleRestore.value[type] = true
-    applyFilmFixedToggle(type, false)
-  } else {
-    filmFixedToggleRestore.value[type] = null
-    applyFilmFixedToggle(type, true)
-  }
-}
-
-const restoreFilmFixedToggleForSlot = (slotKey) => {
-  const type = slotKey === 'top' ? 'int' : slotKey === 'pants' ? 'atk' : null
-  if (!type) return
-  const restore = filmFixedToggleRestore.value[type]
-  if (restore === null) return
-  filmFixedToggleRestore.value[type] = null
-  applyFilmFixedToggle(type, restore)
-}
-
 const toggleFilmOption = (slotKey, field, optionKey) => {
   const selection = filmDraftSelections.value[slotKey]
   if (!selection) return
@@ -664,19 +626,16 @@ const toggleFilmOption = (slotKey, field, optionKey) => {
     selection[field] = optionKey
     selection.enabled = true
     clearFilm80DraftSlot(slotKey)
-    syncFilmFixedToggleForSlot(slotKey, false)
   }
 }
 
 const toggleFilm80Option = (slotKey, optionKey) => {
   if (film80DraftSelections.value[slotKey] === optionKey) {
     film80DraftSelections.value[slotKey] = null
-    restoreFilmFixedToggleForSlot(slotKey)
     return
   }
   film80DraftSelections.value[slotKey] = optionKey
   clearFilm75DraftSlot(slotKey)
-  syncFilmFixedToggleForSlot(slotKey, true)
 }
 
 const selectAllFilmDraft = () => {
@@ -686,11 +645,9 @@ const selectAllFilmDraft = () => {
     selection.enabled = true
     selection.word1 = slot.word1Options[0].key
     selection.word2 = slot.word2Options[0].key
+    // 同一部位只能穿戴一件贴膜：未来80级首饰/特殊装备上线后，全部选择75级时同样需要让位
+    clearFilm80DraftSlot(slot.key)
   })
-  // 75级贴膜全部选择后，防具部位的80级贴膜需要让位
-  FILM_80_ARMOR_SLOTS.forEach(slot => clearFilm80DraftSlot(slot.key))
-  syncFilmFixedToggleForSlot('top', false)
-  syncFilmFixedToggleForSlot('pants', false)
 }
 
 const clearAllFilmDraft = () => {
@@ -705,8 +662,6 @@ const clearAllFilmDraft = () => {
 
 const clearAllFilm80Draft = () => {
   film80DraftSelections.value = createFilm80Selections()
-  restoreFilmFixedToggleForSlot('top')
-  restoreFilmFixedToggleForSlot('pants')
 }
 
 const resetQuickDraft = () => {
@@ -720,8 +675,6 @@ const resetQuickDraft = () => {
   film80DraftSelections.value = createFilm80Selections()
   customDraft.value = createEmptyCustomAdjustments()
   quickPercentDirty.value = { int: true, atk: true, setPotential: true }
-  filmFixedAutoDelta.value = { int: 0, atk: 0 }
-  filmFixedToggleRestore.value = { int: null, atk: null }
 }
 
 const resetCustomDraft = () => {

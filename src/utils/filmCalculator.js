@@ -2,7 +2,8 @@ import {
   CRIT_VALUE_PER_CRIT_RATE,
   FILM_80_ARMOR_SLOTS,
   FILM_80_OPTION_MAP,
-  FILM_SLOTS
+  FILM_SLOTS,
+  LEGACY_75_ARMOR_FILM_SLOTS
 } from '../constants/filmData'
 import { CUSTOM_ADJUSTMENT_FIELDS } from '../constants/damageData'
 import { calculateStatChange, calculateStatConversion } from './statCalculator'
@@ -63,7 +64,7 @@ export const resolveFilmSlotConflicts = (filmSelections, film80Selections) => {
   const normalized75 = normalizeFilmSelections(filmSelections)
   const normalized80 = normalizeFilm80Selections(film80Selections)
   FILM_80_ARMOR_SLOTS.forEach(slot => {
-    if (!normalized80[slot.key]) return
+    if (!normalized80[slot.key] || !(slot.key in normalized75)) return
     normalized75[slot.key] = { enabled: false, word1: null, word2: null }
   })
   return { filmSelections: normalized75, film80Selections: normalized80 }
@@ -110,6 +111,47 @@ export const normalizeCustomAdjustments = (source) => {
     if (Number.isFinite(value)) adjustments[field.key] = value
   })
   return adjustments
+}
+
+/**
+ * 75级防具贴膜已下线：把旧记录里防具部位已启用的词条1/词条2按 stats 累加到自定义属性微调，
+ * 并从 filmSelections 中移除防具部位，保证重复调用不会重复累加。
+ */
+export const migrateLegacyArmorFilmSelections = (filmSelections, customAdjustments) => {
+  if (!filmSelections || typeof filmSelections !== 'object') {
+    return { filmSelections, customAdjustments, migrated: false }
+  }
+  const hasLegacyArmor = LEGACY_75_ARMOR_FILM_SLOTS.some(slot => slot.key in filmSelections)
+  if (!hasLegacyArmor) {
+    return { filmSelections, customAdjustments, migrated: false }
+  }
+
+  const nextSelections = { ...filmSelections }
+  let nextAdjustments = customAdjustments
+  let adjustments = null
+  let statsAdded = false
+  LEGACY_75_ARMOR_FILM_SLOTS.forEach(slot => {
+    if (!(slot.key in nextSelections)) return
+    const selection = nextSelections[slot.key]
+    delete nextSelections[slot.key]
+    if (!selection || selection.enabled !== true) return
+    ;[
+      [selection.word1, slot.word1Options],
+      [selection.word2, slot.word2Options]
+    ].forEach(([optionKey, options]) => {
+      const option = options.find(item => item.key === optionKey)
+      if (!option) return
+      Object.entries(option.stats).forEach(([key, value]) => {
+        if (!Number.isFinite(value) || value === 0) return
+        if (!adjustments) adjustments = normalizeCustomAdjustments(nextAdjustments)
+        if (!Number.isFinite(adjustments[key])) return
+        adjustments[key] += value
+        statsAdded = true
+      })
+    })
+  })
+  if (statsAdded) nextAdjustments = adjustments
+  return { filmSelections: nextSelections, customAdjustments: nextAdjustments, migrated: true }
 }
 
 /**

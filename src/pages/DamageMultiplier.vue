@@ -117,7 +117,7 @@
               <h6 class="text-uppercase text-muted small fw-bold mb-0">站街面板</h6>
               <div class="d-flex flex-wrap gap-2">
                 <button type="button" class="btn btn-sm btn-outline-primary" @click="showFilmQuickSelect = true">
-                  ⚡ 快速选择（力智 / 物魔攻 / 75·80级贴膜）
+                  ⚡ 快速选择（装备 / 75·80级贴膜）
                 </button>
               </div>
             </div>
@@ -193,7 +193,7 @@
                 <span class="ms-1">（较站街 {{ formatSignedPercent(panelIntChangeRate * 100) }}）</span>
               </div>
               <div v-else>填写完整站街面板后，自动计算含贴膜的进图物魔攻与进图力智。</div>
-              <div class="mt-1">已选贴膜：<strong>{{ filmTotalCount }}/{{ FILM_SLOTS.length }}</strong> 处<span>（{{ filmSummaryText }}）</span></div>
+              <div class="mt-1">已选贴膜：<strong>{{ filmTotalCount }}/{{ FILM_TOTAL_SLOT_COUNT }}</strong> 处<span>（{{ filmSummaryText }}）</span></div>
               <div v-if="hasCustomAdjustment" class="mt-1">自定义微调：{{ customSummaryText }}</div>
               <div class="mt-1 text-muted">75级贴膜固定属性已包含在站街面板中，本页只叠加词条1/词条2（进图生效）；80级贴膜站街生效，力智%/物魔攻%已计入站街总百分比。CD类、特定技能强化和刷新暂不支持计算。</div>
             </div>
@@ -1058,7 +1058,9 @@ import {
   FILM_80_ARMOR_SLOTS,
   FILM_80_OPTIONS,
   FILM_80_OPTION_MAP,
-  FILM_SLOTS
+  FILM_SLOTS,
+  FILM_TOTAL_SLOT_COUNT,
+  LEGACY_75_ARMOR_FILM_SLOTS
 } from '../constants/filmData'
 import { calculateDamageDifferenceRate, calculateDamageMultiplier, calculateExpectedDamage } from '../utils/damageCalculator'
 import {
@@ -1070,6 +1072,7 @@ import {
   createFilm80Selections,
   createFilmSelections,
   mergeFilmStats,
+  migrateLegacyArmorFilmSelections,
   normalizeCustomAdjustments,
   resolveFilmSlotConflicts,
   toInDungeonFilm80Stats
@@ -1954,13 +1957,14 @@ const applyRecord = (record) => {
       ? record.skillAttackEntries.map(value => createSkillAttackEntry(value))
       : [createSkillAttackEntry(0)]
   }
-  const resolvedFilms = resolveFilmSlotConflicts(record.filmSelections, record.film80Selections)
+  const migratedFilm = migrateLegacyArmorFilmSelections(record.filmSelections, record.customAdjustments)
+  const resolvedFilms = resolveFilmSlotConflicts(migratedFilm.filmSelections, record.film80Selections)
   filmSelections.value = resolvedFilms.filmSelections
   film80Selections.value = resolvedFilms.film80Selections
   quickSelectState.value = record.quickSelectState && typeof record.quickSelectState === 'object'
     ? record.quickSelectState
     : null
-  customAdjustments.value = normalizeCustomAdjustments(record.customAdjustments)
+  customAdjustments.value = normalizeCustomAdjustments(migratedFilm.customAdjustments)
   const savedClass = record.classSelection && typeof record.classSelection === 'object' ? record.classSelection : null
   const groupKey = savedClass && findClassGroup(savedClass.groupKey) ? savedClass.groupKey : null
   const branchKey = groupKey && findClassBranch(groupKey, savedClass.branchKey) ? savedClass.branchKey : null
@@ -2109,6 +2113,26 @@ const buildFilmSelectionsFromSummary = (summary) => {
   return selections
 }
 
+// 从旧版“复制”摘要里还原已下线的75级防具贴膜，供迁移到自定义属性微调
+const buildLegacyArmorFilmSelectionsFromSummary = (summary) => {
+  const selections = {}
+  if (!summary || typeof summary !== 'object') return selections
+  LEGACY_75_ARMOR_FILM_SLOTS.forEach(slot => {
+    const text = summary[slot.label]
+    if (text === undefined || text === null || text === '无') return
+    const [word1Label, word2Label] = String(text).split('/').map(part => part.trim())
+    const word1 = slot.word1Options.find(option => option.label === word1Label)
+    const word2 = slot.word2Options.find(option => option.label === word2Label)
+    if (!word1 && !word2) return
+    selections[slot.key] = {
+      enabled: true,
+      word1: word1 ? word1.key : null,
+      word2: word2 ? word2.key : null
+    }
+  })
+  return selections
+}
+
 // 从“复制”摘要里的中文标签还原80级贴膜选择
 const buildFilm80SelectionsFromSummary = (summary) => {
   const selections = createFilm80Selections()
@@ -2145,7 +2169,11 @@ const resolveClassFromLabel = (labelText) => {
 
 // 原始记录（含 filmSelections / film80Selections / classSelection 等），直接规整成可保存记录
 const buildRecordFromRaw = (raw) => {
-  const resolvedFilms = resolveFilmSlotConflicts(raw.filmSelections, raw.film80Selections)
+  const migratedFilm = migrateLegacyArmorFilmSelections(
+    raw.filmSelections && typeof raw.filmSelections === 'object' ? raw.filmSelections : null,
+    raw.customAdjustments && typeof raw.customAdjustments === 'object' ? raw.customAdjustments : null
+  )
+  const resolvedFilms = resolveFilmSlotConflicts(migratedFilm.filmSelections, raw.film80Selections)
   return {
     id: createRecordId(),
     savedAt: Number.isFinite(raw.savedAt) ? raw.savedAt : Date.now(),
@@ -2172,7 +2200,9 @@ const buildRecordFromRaw = (raw) => {
     filmSelections: resolvedFilms.filmSelections,
     film80Selections: resolvedFilms.film80Selections,
     quickSelectState: raw.quickSelectState && typeof raw.quickSelectState === 'object' ? raw.quickSelectState : null,
-    customAdjustments: raw.customAdjustments && typeof raw.customAdjustments === 'object' ? raw.customAdjustments : null,
+    customAdjustments: migratedFilm.customAdjustments && typeof migratedFilm.customAdjustments === 'object'
+      ? migratedFilm.customAdjustments
+      : null,
     classSelection: raw.classSelection && typeof raw.classSelection === 'object'
       ? raw.classSelection
       : { groupKey: null, branchKey: null },
@@ -2197,6 +2227,10 @@ const buildRecordFromSummary = (summary) => {
     })
   }
   const extraSkillAttack = summary['技攻'] && Array.isArray(skill['额外技攻']) ? skill['额外技攻'] : []
+  const migratedFilm = migrateLegacyArmorFilmSelections(
+    buildLegacyArmorFilmSelectionsFromSummary(summary['贴膜']),
+    buildCustomAdjustmentsFromSummary(summary['自定义微调'])
+  )
   const resolvedFilms = resolveFilmSlotConflicts(
     buildFilmSelectionsFromSummary(summary['贴膜']),
     buildFilm80SelectionsFromSummary(summary['80级贴膜'] ?? summary['80级防具贴膜'])
@@ -2224,7 +2258,7 @@ const buildRecordFromSummary = (summary) => {
     filmSelections: resolvedFilms.filmSelections,
     film80Selections: resolvedFilms.film80Selections,
     quickSelectState: null,
-    customAdjustments: buildCustomAdjustmentsFromSummary(summary['自定义微调']),
+    customAdjustments: migratedFilm.customAdjustments,
     classSelection,
     classActiveToggles
   }
