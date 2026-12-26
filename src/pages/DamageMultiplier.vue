@@ -686,7 +686,7 @@
                           <div class="small text-muted">千点力智档位</div>
                           <div class="fs-4 fw-bold text-dark">{{ dragonResult.strengthTier }} 档</div>
                           <div v-if="dragonProgress" class="text-muted mt-1" style="font-size: 0.75rem;">
-                            距离下一档（{{ dragonResult.strengthTier + 1 }} 档）还需 {{ formatNumber(dragonProgress.nextTierBaseInt) }} 点基础力智
+                            距离下一档（{{ dragonResult.strengthTier + 1 }} 档）还需 {{ formatNumber(dragonProgress.nextTierBaseInt) }} 点基础力智，或还需 {{ formatPercent(dragonProgress.nextTierIntPercent) }} 力智加成
                           </div>
                         </div>
                       </div>

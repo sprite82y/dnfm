@@ -716,6 +716,10 @@ test('技能被动技攻快速档位与龙鳞成长提示计算', () => {
   })
   assert.equal(progress.nextTierPanelInt, 23000)
   assert.equal(progress.nextTierBaseInt, 172)
+  // 或提升力智加成到下一档：Δ进图力智 = (strength / rate) × Δ力智%
+  const nextTierRate = 1 + 30 / 100
+  const expectedNextTierIntPercent = (progress.nextTierPanelInt - 22777) * nextTierRate / 22777 * 100
+  assert.ok(Math.abs(progress.nextTierIntPercent - expectedNextTierIntPercent) < 1e-9)
   const expectedEquipmentSkillAttack = ((1 + 9500 / 100) / (1 + 177 / 100) - 1) * 100
   assert.ok(Math.abs(progress.capEquipmentSkillAttack - expectedEquipmentSkillAttack) < 1e-9)
   assert.ok(Math.abs(progress.targetSetSkillAttack - 9500) < 1e-9)

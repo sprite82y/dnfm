@@ -131,7 +131,7 @@ export const calculateEquipmentSkillAttackProduct = (values) => {
 
 /**
  * 龙鳞套成长提示：
- * - 距离下一档（每 1000 点站街力智）还需要多少基础力智
+ * - 距离下一档（每 1000 点进图力智）还需要多少基础力智，或需要提升多少力智加成
  * - 距离当前档 buff 上限还需要多少基础力智，或需要提升多少装备技攻，
  *   或需要提升多少力智加成（额外百分比乘在当前基础力智上）
  * 力智单位均为「进图力智」，基础力智按当前力智百分比折算。
@@ -149,6 +149,10 @@ export const calculateDragonProgress = ({
   const currentTier = Math.floor(strength / DRAGON_SCALE.strengthStep)
   const nextTierPanelInt = (currentTier + 1) * DRAGON_SCALE.strengthStep
   const nextTierBaseInt = Math.max(0, Math.ceil((nextTierPanelInt - strength) / rate))
+  // 或提升力智加成到下一档：Δ进图力智 = (strength / rate) × Δ力智%
+  const nextTierIntPercent = strength > 0
+    ? Math.max(0, (nextTierPanelInt - strength) * rate / strength * 100)
+    : 0
 
   const equipmentSkillAttack = (
     (1 + baseEquipmentSkillAttack / 100) *
@@ -198,6 +202,7 @@ export const calculateDragonProgress = ({
   return {
     nextTierPanelInt,
     nextTierBaseInt,
+    nextTierIntPercent,
     capEquipmentSkillAttack,
     capBaseInt,
     capIntPercent,
