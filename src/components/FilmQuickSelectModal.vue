@@ -37,7 +37,7 @@
 
             <template v-if="quickTab === 'equip'">
               <p class="small text-muted mb-3">
-                按部位选择，未选择按 0 计算。80级贴膜的力智%/物魔攻%站街生效，会自动计入站街总百分比，无需在此勾选。
+                按部位选择，未选择按 0 计算；时装部位可多选（现有武器装扮也属于时装）。80级贴膜的力智%/物魔攻%站街生效，会自动计入站街总百分比，无需在此勾选。
               </p>
               <div
                 v-if="props.classIntPercent > 0 || props.classAtkPercent > 0"
@@ -60,10 +60,48 @@
                         <span class="badge" :class="group.percentBadgeClass">{{ group.percentLabel }}</span>
                       </span>
                       <span v-if="group.type !== 'setPotential'" class="badge bg-light text-secondary fw-normal">
-                        {{ group.type === 'toggle' ? '固定加成' : '单选' }}
+                        {{ group.type === 'fashion' ? '可多选' : (group.type === 'toggle' ? '固定加成' : '单选') }}
                       </span>
                     </div>
-                    <div v-if="group.type === 'toggle'" class="form-check form-switch mb-0">
+                    <div v-if="group.type === 'fashion'" class="row g-2">
+                      <div v-for="item in group.items" :key="item.key" class="col-md-6">
+                        <div class="d-flex align-items-center justify-content-between gap-2 border rounded-2 px-2 py-2 h-100">
+                          <div v-if="item.type === 'toggle'" class="form-check form-switch mb-0">
+                            <input
+                              :id="`damage-quick-${quickTab}-${item.key}`"
+                              :checked="quickSelectionFor(item) === true"
+                              class="form-check-input"
+                              type="checkbox"
+                              @change="toggleQuickToggle(item)"
+                            />
+                            <label class="form-check-label d-inline-flex flex-wrap align-items-center gap-1" :for="`damage-quick-${quickTab}-${item.key}`">
+                              <span class="fw-semibold">{{ item.label }}</span>
+                              <span class="badge" :class="item.percentBadgeClass">{{ item.percentLabel }}</span>
+                              <span class="text-primary fw-semibold">+{{ item.value }}%</span>
+                            </label>
+                          </div>
+                          <template v-else>
+                            <span class="d-inline-flex flex-wrap align-items-center gap-1">
+                              <span class="fw-semibold">{{ item.label }}</span>
+                              <span class="badge" :class="item.percentBadgeClass">{{ item.percentLabel }}</span>
+                            </span>
+                            <div class="d-flex flex-wrap gap-1">
+                              <button
+                                v-for="option in item.options"
+                                :key="option.value"
+                                type="button"
+                                class="btn btn-sm"
+                                :class="quickSelectionFor(item) === option.value ? 'btn-primary' : 'btn-outline-secondary'"
+                                @click="toggleQuickOption(item, option.value)"
+                              >
+                                {{ option.label }}<template v-if="!option.labelIncludesValue"> +{{ option.value }}%</template>
+                              </button>
+                            </div>
+                          </template>
+                        </div>
+                      </div>
+                    </div>
+                    <div v-else-if="group.type === 'toggle'" class="form-check form-switch mb-0">
                       <input
                         :id="`damage-quick-${quickTab}-${group.key}`"
                         :checked="quickSelectionFor(group) === true"
@@ -350,22 +388,38 @@ const getQuickGroups = (type) => PERCENT_QUICK_GROUPS[type]
 // 力智与物魔攻的装备选择合并为同一页签：按装备部位列出，每组标明计入哪种百分比
 const quickEquipGroups = computed(() => {
   const groups = []
+  const fashionItems = []
   const seen = new Set()
   ;['int', 'atk'].forEach(type => {
     getQuickGroups(type).forEach(group => {
-      if (seen.has(group.key)) return
-      seen.add(group.key)
       const shared = group.key === 'setPotential'
-      groups.push({
+      const decorated = {
         ...group,
         percentType: shared ? null : type,
         percentLabel: shared ? '力智 / 物魔攻' : (type === 'int' ? '力智' : '物魔攻'),
         percentBadgeClass: shared
           ? 'bg-secondary-subtle text-secondary-emphasis'
           : (type === 'int' ? 'bg-primary-subtle text-primary-emphasis' : 'bg-info-subtle text-info-emphasis')
-      })
+      }
+      if (group.category === 'fashion') {
+        if (!fashionItems.some(item => item.key === group.key)) fashionItems.push(decorated)
+        return
+      }
+      if (seen.has(group.key)) return
+      seen.add(group.key)
+      groups.push(decorated)
     })
   })
+  if (fashionItems.length) {
+    groups.push({
+      key: 'fashion',
+      label: '时装',
+      type: 'fashion',
+      items: fashionItems,
+      percentLabel: '力智 / 物魔攻',
+      percentBadgeClass: 'bg-secondary-subtle text-secondary-emphasis'
+    })
+  }
   return groups
 })
 

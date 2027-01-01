@@ -449,6 +449,27 @@ test('百分比快速选择数据保持游戏内数值', () => {
   assert.equal(atkGroups.halo.default, true)
   assert.equal(atkGroups.setPotential.shared, true)
 
+  // 时装类部位：可多选，武器装扮同属时装
+  assert.equal(atkGroups.weaponCostume.category, 'fashion')
+  const fashionGroup = (group, expected) => {
+    assert.equal(group.type, 'toggle')
+    assert.equal(group.default, false)
+    assert.equal(group.category, 'fashion')
+    assert.equal(group.value, expected)
+  }
+  assert.equal(intGroups.fashionFace.label, '脸部')
+  fashionGroup(intGroups.fashionFace, 1)
+  assert.equal(intGroups.fashionChest.label, '胸部')
+  fashionGroup(intGroups.fashionChest, 1)
+  assert.equal(intGroups.fashionSet3.label, '3件套')
+  fashionGroup(intGroups.fashionSet3, 5)
+  assert.equal(intGroups.fashionSet8.label, '8件套')
+  fashionGroup(intGroups.fashionSet8, 5)
+  assert.equal(atkGroups.fashionWaist.label, '腰部')
+  fashionGroup(atkGroups.fashionWaist, 1)
+  assert.equal(atkGroups.fashionShoes.label, '鞋部')
+  fashionGroup(atkGroups.fashionShoes, 1)
+
   const atkSet = atkGroups.setPotential.options
   assert.equal(atkSet.length, 21)
   assert.deepEqual(atkSet.slice(0, 5).map(option => option.value), [90, 91, 92, 93, 94])
